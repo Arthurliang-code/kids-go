@@ -70,13 +70,14 @@
             </select>
           </div>
         </div>
-        <!-- 教学阶段切换：五大进阶阶段（1~50关） -->
+        <!-- 教学阶段切换：六大进阶阶段（1~60关） -->
         <div class="stage-switcher" id="stageSwitcher">
           <button class="stage-pill active" id="btnStageBeginner">🌱 启蒙初级 (1~10关)</button>
           <button class="stage-pill" id="btnStageIntermediate">🔥 进阶中级 (11~20关)</button>
           <button class="stage-pill" id="btnStageAdvanced">👑 神算高级 (21~30关)</button>
           <button class="stage-pill" id="btnStageMaster">🦅 宏观大局 (31~40关)</button>
           <button class="stage-pill" id="btnStageCombo">⚡ 连环实战 (41~50关)</button>
+          <button class="stage-pill" id="btnStageTerritory">🗺️ 控盘大局 (51~60关)</button>
         </div>
         <div class="level-chips-scroll" id="levelChipsContainer">
           <!-- 动态生成 1~10 关卡胶囊 -->
@@ -91,19 +92,45 @@
           <div class="badge-hero-header">
             <div class="badge-hero-title-group">
               <span class="badge-hero-icon">🏆</span>
-              <span class="level-title-large">围棋小大师荣誉勋章馆</span>
+              <div>
+                <span class="level-title-large">围棋小大师荣誉勋章馆</span>
+                <span class="player-rank-title-pill" id="playerRankTitle">🌱 启蒙小棋童</span>
+              </div>
             </div>
             <div class="badge-count-badge">
-              已点亮 <span id="unlockedBadgesCount" class="badge-highlight-num">0</span> / 50 枚
+              已点亮 <span id="unlockedBadgesCount" class="badge-highlight-num">0</span> / 60 枚
             </div>
           </div>
-          <p class="badge-hero-subtitle">挑战知识闯关或段位升级，点亮你的璀璨荣誉之章！</p>
+          <p class="badge-hero-subtitle">闯关赢勋章、解锁【庄园法宝】武装自己，去庄园争夺战称霸全盘！</p>
           <div class="badge-progress-track">
             <div class="badge-progress-fill" id="badgeProgressBar" style="width: 0%;"></div>
           </div>
         </div>
-        <div class="badge-grid" id="badgeGrid">
-          <!-- 动态生成勋章卡片 -->
+
+        <!-- 🎒 庄园法宝与能力装备栏 -->
+        <div class="badge-section-block">
+          <div class="badge-section-title">🎒 庄园法宝与能力装备库 <span class="badge-section-sub">（点亮勋章即可解锁，直接在【🏰 庄园争夺战】生效！）</span></div>
+          <div class="weapons-grid" id="weaponsLoadoutGrid"></div>
+        </div>
+
+        <!-- 👑 专题毕业大皇冠 -->
+        <div class="badge-section-block">
+          <div class="badge-section-title">👑 六大专题毕业大皇冠</div>
+          <div class="crowns-grid" id="crownsGrid"></div>
+        </div>
+
+        <!-- 🌟 庄园实战挑战勋章 -->
+        <div class="badge-section-block">
+          <div class="badge-section-title">🌟 庄园实战趣味挑战勋章</div>
+          <div class="special-badges-grid" id="specialBadgesGrid"></div>
+        </div>
+
+        <!-- 🏅 全套 60 关技能勋章 -->
+        <div class="badge-section-block">
+          <div class="badge-section-title">🏅 60 关技能荣誉勋章</div>
+          <div class="badge-grid" id="badgeGrid">
+            <!-- 动态生成勋章卡片 -->
+          </div>
         </div>
       </div>
     </section>
@@ -130,6 +157,8 @@
               </div>
             </div>
             <div class="pet-speech" id="petSpeech">你好呀！欢迎来到围棋世界，让我们开始第一课吧！</div>
+            <!-- 局势判断小裁判交互按钮组（仅 situation_judge 题型显示） -->
+            <div class="situation-judge-bar" id="situationJudgeBar" style="display: none;"></div>
             <!-- “先教学再练习”核心主按钮：看懂图解后一键切入做题 -->
             <button class="btn-fun btn-start-practice" id="btnStartPractice" style="display: none;">
               <span>👉</span> 看明白了，开始动手做题！
@@ -148,6 +177,18 @@
         <div class="turn-banner" id="turnBanner" style="display: none;">
           <span class="stone-pill turn-stone black" id="turnBannerStone"></span>
           <span id="turnBannerText">轮到你下黑棋啦！</span>
+        </div>
+
+        <!-- ⚖️ 庄园领地天平（仅在庄园争夺战显示，实时感知局势领先/落后） -->
+        <div class="manor-scale-bar" id="manorScaleBar" style="display: none;">
+          <div class="manor-scale-labels">
+            <span class="manor-label-black" id="manorLabelBlack">⚫ 黑棋庄园 0目</span>
+            <span class="manor-label-diff" id="manorLabelDiff">⚖️ 势均力敌</span>
+            <span class="manor-label-white" id="manorLabelWhite">⚪ 白棋庄园 0目</span>
+          </div>
+          <div class="manor-scale-track">
+            <div class="manor-scale-fill-black" id="manorScaleFillBlack" style="width: 50%;"></div>
+          </div>
         </div>
 
         <!-- 棋盘容器 -->
@@ -207,6 +248,18 @@
 
         <!-- 对战专用控制按钮 -->
         <div id="matchControls" style="display: none; flex-direction: column; gap: 10px;">
+          <!-- 显性分离双对战模式切换卡：默认【🥇 庄园争夺战】培养全局控盘 -->
+          <div class="match-mode-switcher" id="matchModeSwitcher">
+            <button class="match-mode-card active" id="btnModeTerritory">
+              <span class="mode-card-title">🥇 庄园争夺战</span>
+              <span class="mode-card-sub">比地盘控大局 (推荐)</span>
+            </button>
+            <button class="match-mode-card" id="btnModeCapture">
+              <span class="mode-card-title">⚔️ 吃子大战</span>
+              <span class="mode-card-sub">入门吃满5子赢</span>
+            </button>
+          </div>
+
           <div class="action-buttons">
             <button class="btn-fun btn-primary" id="btnUndo">
               <span>↩️</span> 悔棋一步
@@ -222,6 +275,14 @@
             </button>
           </div>
 
+          <!-- 🔭 庄园争夺战专属主动武器：【大场望远镜】 -->
+          <button class="btn-fun btn-telescope" id="btnTelescope" style="width: 100%;">
+            <span>🔭</span> 大场望远镜 · 找最值钱 3 处 (<span id="telescopeUsesText">2/2</span>)
+          </button>
+
+          <!-- 🎒 已装备法宝速览条 -->
+          <div class="match-weapons-bar" id="matchWeaponsBar"></div>
+
           <!-- 对局设置选项 -->
           <div class="toggle-row">
             <span>棋盘规格</span>
@@ -232,18 +293,19 @@
             </select>
           </div>
 
-          <div class="toggle-row">
-            <span>对战玩法</span>
+          <div class="toggle-row" id="captureTargetRow" style="display: none;">
+            <span>吃子目标</span>
             <select id="selectGameMode" style="padding: 6px 10px; border-radius: 8px; border: 1px solid #ddd; font-weight: 700; background: #fff;">
-              <option value="capture" data-target="5" selected>⚔️ 吃子大战 (先吃5子赢)</option>
+              <option value="territory" selected>🏰 庄园争夺战 (比地盘谁大)</option>
+              <option value="capture" data-target="5">⚔️ 吃子大战 (先吃5子赢)</option>
               <option value="capture" data-target="3">⚔️ 吃子大战 (先吃3子赢)</option>
-              <option value="territory">🏰 庄园争夺战 (比地盘谁大)</option>
             </select>
           </div>
         </div>
 
         <!-- 局后“一分钟萌宠复盘”控制面板 -->
         <div id="reviewControls" style="display: none; flex-direction: column; gap: 10px;">
+          <div class="review-trend-bar" id="reviewTrendBar" style="display: none;"></div>
           <div class="action-buttons">
             <button class="btn-fun btn-secondary" id="btnReviewPrev">
               <span>⏮️</span> 上一手
@@ -258,6 +320,9 @@
               <span>💦</span> 看失误
             </button>
           </div>
+          <button class="btn-fun btn-telescope" id="btnReviewTurning" style="width: 100%; display: none;">
+            <span>🌊</span> 看局势转折点
+          </button>
           <button class="btn-fun btn-secondary" id="btnExitReview" style="width: 100%;">
             <span>🔙</span> 结束复盘，回到对局
           </button>
@@ -302,7 +367,10 @@
   <div class="modal-overlay" id="badgeModal">
     <div class="modal-content badge-unlock-card">
       <div class="star-celebration">✨ 🎖️ 🏆 🎖️ ✨</div>
-      <div class="badge-unlock-emblem" id="badgeModalIcon">🏅</div>
+      <div class="badge-emblem-stage">
+        <div class="badge-sunburst"></div>
+        <div class="badge-unlock-emblem" id="badgeModalIcon">🏅</div>
+      </div>
       <div class="badge-unlock-pill">新荣誉已点亮</div>
       <h3 class="modal-title" id="badgeModalTitle" style="color: #d35400; font-size: 24px; margin-top: 6px;">获颁专属勋章！</h3>
       <p class="modal-desc" id="badgeModalDesc" style="font-size: 16px; color: #2f3542; line-height: 1.6;">太棒了，你掌握了新的围棋绝技！</p>

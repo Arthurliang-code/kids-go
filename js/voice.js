@@ -154,7 +154,8 @@ const VoiceNarrator = (() => {
       suicide: 'err_suicide',
       false_eye: 'err_false_eye',
       not_eye: 'err_not_eye',
-      choice_badge: 'err_choice_badge'
+      choice_badge: 'err_choice_badge',
+      judge_wrong: 'judge_wrong'
     };
     const clipName = errMap[errType] || 'err_goal';
     playClip(clipName, fallbackText, isManual);

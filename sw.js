@@ -1,6 +1,6 @@
-// sw.js - Service Worker 离线缓存引擎（v16 包含50关全量 Edge Neural 微软神经网络真声、局后复盘及交互提示音预缓存）
+// sw.js - Service Worker 离线缓存引擎（v17 包含60关全量 Edge Neural 微软神经网络真声、庄园法宝与局势复盘预缓存）
 
-const CACHE_NAME = 'kids-go-v16-combo-review-ux';
+const CACHE_NAME = 'kids-go-v17-manor-weapons';
 
 const STATIC_ASSETS = [
   './',
@@ -30,6 +30,9 @@ const BASE_AUDIO_CLIPS = [
   'step_continue',
   'review_best',
   'review_mistake',
+  'review_turning',
+  'telescope_use',
+  'judge_wrong',
   'review_no_mistake',
   'err_choice_badge',
   'err_occupied',
@@ -46,9 +49,9 @@ const BASE_AUDIO_CLIPS = [
   'match_lose'
 ];
 
-// 包含全量关卡语音 p1_intro ~ p40_win, p50_win, p50_wrong
+// 包含全量关卡语音 p1_intro ~ p40_win, p60_win, p60_wrong
 const PUZZLE_AUDIO_CLIPS = [];
-for (let id = 1; id <= 50; id++) {
+for (let id = 1; id <= 60; id++) {
   ['intro', 'win', 't1', 't2', 'ans', 'wrong'].forEach(type => {
     PUZZLE_AUDIO_CLIPS.push(`p${id}_${type}`);
   });

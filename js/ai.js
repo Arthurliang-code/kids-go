@@ -1446,7 +1446,57 @@ class GoAI {
       }
     }
 
-    return { bestMove, worstMove };
+    // 庄园争夺战专属：计算“局势转折点”与每手领地差值走势
+    let turningPoint = null;
+    let maxSwing = 2; // 至少引起 3 目以上局势波动才标为转折点
+    const territoryTrend = [];
+    let prevDiff = 0;
+    for (let i = 0; i < moveLog.length; i++) {
+      const item = moveLog[i];
+      const diff = typeof item.territoryDiff === 'number' ? item.territoryDiff : prevDiff;
+      territoryTrend.push({ moveNum: item.moveNum, color: item.color, diff });
+      const swing = Math.abs(diff - prevDiff);
+      if (swing > maxSwing && !item.isPass && typeof item.x === 'number') {
+        maxSwing = swing;
+        const favored = diff >= prevDiff ? '黑棋庄园大涨' : '白棋趁机扳回';
+        turningPoint = {
+          logIndex: i,
+          moveNum: item.moveNum,
+          x: item.x,
+          y: item.y,
+          diff,
+          swing: Math.round(swing),
+          comment: `第 ${item.moveNum} 手是全盘局势转折点！这一步让${favored}约 ${Math.round(swing)} 目！`
+        };
+      }
+      prevDiff = diff;
+    }
+
+    return { bestMove, worstMove, turningPoint, territoryTrend };
+  }
+
+  // 🔭 大场望远镜：同时探测全盘价值最高的 2~3 个战略热区（用于训练横向比较全盘价值）
+  getStrategicHotspots(engine, color = BLACK, count = 3) {
+    const candidates = this.evaluateAllCandidates(engine, color, RANKS[4], false, false);
+    if (!candidates || candidates.length === 0) return [];
+
+    const selected = [];
+    for (const c of candidates) {
+      if (selected.length >= count) break;
+      // 确保 3 个热区在棋盘上有一定空间分布（曼哈顿距离 >= 3），真正展示“全盘对比”
+      const tooClose = selected.some(s => Math.abs(s.x - c.x) + Math.abs(s.y - c.y) < 3);
+      if (tooClose && selected.length > 0) continue;
+
+      const estValue = Math.max(3, Math.min(18, Math.round(c.score / 18) + 4));
+      let tag = `+${estValue}目`;
+      if (c.coachInfo && c.coachInfo.name) {
+        tag = c.coachInfo.name;
+      } else if (Math.abs(c.x - Math.floor(engine.size / 2)) <= 1 && Math.abs(c.y - Math.floor(engine.size / 2)) <= 1) {
+        tag = `天王山 +${estValue}目`;
+      }
+      selected.push({ x: c.x, y: c.y, estValue, tag, score: c.score });
+    }
+    return selected;
   }
 }
 

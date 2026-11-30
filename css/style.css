@@ -1515,3 +1515,404 @@ input:checked + .slider:before {
   transform: scale(1.04);
 }
 
+/* ====== v1.7 控盘大局专题、庄园争夺战专属武器与立体珐琅勋章美术 ====== */
+
+#btnStageTerritory.stage-pill.active {
+  color: #16a085;
+}
+
+/* 局势判断小裁判交互按钮组 */
+.situation-judge-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.judge-choice-btn {
+  flex: 1 1 180px;
+  min-height: 50px;
+  border-radius: 14px;
+  border: 2.5px solid #dfe4ea;
+  background: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  color: #2f3542;
+  cursor: pointer;
+  padding: 10px 16px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
+  transition: all 0.2s ease;
+}
+
+.judge-choice-btn:hover {
+  transform: translateY(-2px);
+  border-color: #2ed573;
+  background: #f0fff6;
+}
+
+/* ⚖️ 庄园领地天平 */
+.manor-scale-bar {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 8px 14px;
+  margin-bottom: 10px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+  border: 1.5px solid #e6f7ef;
+}
+
+.manor-scale-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 800;
+  margin-bottom: 6px;
+  gap: 6px;
+}
+
+.manor-label-black { color: #2d3436; }
+.manor-label-diff {
+  color: #0984e3;
+  background: #eaf4ff;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.manor-label-white { color: #e67e22; }
+
+.manor-scale-track {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffbe76, #ff9f43);
+  overflow: hidden;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.manor-scale-fill-black {
+  height: 100%;
+  background: linear-gradient(90deg, #2ed573, #1dd1a1);
+  border-radius: 999px 0 0 999px;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 双对战模式切换卡 */
+.match-mode-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.match-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 2px solid #dfe4ea;
+  background: #f8f9fa;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.match-mode-card .mode-card-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #2f3542;
+}
+
+.match-mode-card .mode-card-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: #747d8c;
+  margin-top: 2px;
+}
+
+.match-mode-card.active {
+  border-color: #2ed573;
+  background: linear-gradient(145deg, #ffffff, #eafff3);
+  box-shadow: 0 4px 12px rgba(46, 213, 115, 0.22);
+}
+
+.match-mode-card.active .mode-card-title {
+  color: #16a085;
+}
+
+/* 🔭 大场望远镜按钮 & 已装备法宝条 */
+.btn-telescope {
+  background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+  color: #ffffff;
+  border: none;
+  box-shadow: 0 4px 12px rgba(108, 92, 231, 0.3);
+}
+
+.btn-telescope:disabled {
+  background: #dfe4ea;
+  color: #747d8c;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.match-weapons-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  background: #f8f9ff;
+  border-radius: 12px;
+  border: 1.5px solid #e6e8fa;
+}
+
+.weapon-mini-pill {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #d1d8e0;
+  background: #ffffff;
+  color: #747d8c;
+  cursor: pointer;
+}
+
+.weapon-mini-pill.unlocked {
+  border-color: #f39c12;
+  background: linear-gradient(135deg, #fff9e6, #fff0cc);
+  color: #d35400;
+}
+
+.review-trend-bar {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #2f3542;
+  border: 1.5px solid #e9ecef;
+}
+
+/* 🏆 勋章馆立体美术升级 */
+.player-rank-title-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffeaa7, #fdcb6e);
+  color: #8c4a00;
+  font-size: 13px;
+  font-weight: 800;
+  border: 1.5px solid #f39c12;
+  vertical-align: middle;
+}
+
+.badge-section-block {
+  margin-top: 18px;
+}
+
+.badge-section-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: #2f3542;
+  margin-bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.badge-section-sub {
+  font-size: 13px;
+  font-weight: 600;
+  color: #747d8c;
+}
+
+.weapons-grid,
+.crowns-grid,
+.special-badges-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 12px;
+}
+
+.weapon-card,
+.crown-card {
+  position: relative;
+  border-radius: 18px;
+  padding: 14px 12px;
+  background: #f8f9fa;
+  border: 2px dashed #cfd6e0;
+  text-align: center;
+  transition: all 0.25s ease;
+  overflow: hidden;
+}
+
+.weapon-card.unlocked,
+.crown-card.unlocked {
+  border-style: solid;
+  border-color: #f39c12;
+  background: linear-gradient(145deg, #ffffff, #fff6db);
+  box-shadow: 0 8px 18px rgba(243, 156, 18, 0.22);
+}
+
+.weapon-card .weapon-go-btn {
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: none;
+  background: #0984e3;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* 立体珐琅奖章圆盾造型 */
+.badge-medallion {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 30% 25%, #e9edf2, #cfd6e0);
+  border: 3px solid #bfc7d1;
+  box-shadow: inset 0 3px 6px rgba(255, 255, 255, 0.7), 0 4px 10px rgba(0, 0, 0, 0.08);
+  transition: transform 0.25s ease;
+}
+
+.badge-medallion::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 10px;
+  width: 44px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+
+.badge-medallion .badge-icon {
+  font-size: 34px;
+  margin-bottom: 0;
+  position: relative;
+  z-index: 2;
+}
+
+.badge-lock-tag {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  font-size: 14px;
+  background: #ffffff;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.15);
+  z-index: 3;
+}
+
+/* 四阶稀有度流光配色 */
+.badge-item.unlocked.tier-emerald {
+  border-color: #2ed573;
+  background: linear-gradient(145deg, #ffffff, #ecfff4);
+  box-shadow: 0 6px 16px rgba(46, 213, 115, 0.2);
+}
+.badge-item.unlocked.tier-emerald .badge-medallion {
+  background: radial-gradient(circle at 30% 25%, #7bed9f, #20bf6b);
+  border-color: #f9ca24;
+}
+
+.badge-item.unlocked.tier-sapphire {
+  border-color: #1e90ff;
+  background: linear-gradient(145deg, #ffffff, #edf6ff);
+  box-shadow: 0 6px 16px rgba(30, 144, 255, 0.22);
+}
+.badge-item.unlocked.tier-sapphire .badge-medallion {
+  background: radial-gradient(circle at 30% 25%, #70a1ff, #1e90ff);
+  border-color: #dfe6e9;
+}
+
+.badge-item.unlocked.tier-amethyst {
+  border-color: #9b59b6;
+  background: linear-gradient(145deg, #ffffff, #f8efff);
+  box-shadow: 0 8px 20px rgba(155, 89, 182, 0.25);
+}
+.badge-item.unlocked.tier-amethyst .badge-medallion {
+  background: radial-gradient(circle at 30% 25%, #d980fa, #8e44ad);
+  border-color: #f1c40f;
+}
+
+.badge-item.unlocked.tier-legendary,
+.weapon-card.unlocked,
+.crown-card.unlocked {
+  border-color: #f39c12;
+  background: linear-gradient(145deg, #fffdf5, #fff2c6);
+}
+.badge-item.unlocked.tier-legendary .badge-medallion,
+.weapon-card.unlocked .badge-medallion,
+.crown-card.unlocked .badge-medallion {
+  background: radial-gradient(circle at 30% 25%, #ffeaa7, #f39c12);
+  border-color: #fff6d6;
+  box-shadow: 0 0 18px rgba(243, 156, 18, 0.45);
+}
+
+.badge-ribbon {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: #f1f2f6;
+  color: #747d8c;
+}
+
+.badge-item.unlocked .badge-ribbon {
+  background: linear-gradient(135deg, #ff9f43, #ff6b81);
+  color: #ffffff;
+}
+
+/* 喜报弹窗旋转放射光晕 */
+.badge-emblem-stage {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  margin: 8px auto 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.badge-sunburst {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 215, 0, 0.28) 0deg 15deg,
+    transparent 15deg 30deg
+  );
+  animation: spinSunburst 12s linear infinite;
+}
+
+@keyframes spinSunburst {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.badge-emblem-stage .badge-unlock-emblem {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+}
+
+

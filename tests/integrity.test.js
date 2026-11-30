@@ -6,10 +6,10 @@ console.log('====================================================');
 console.log('🚀 执行 AGENTS.md 规范：全量自动化闭环测试');
 console.log('====================================================');
 
-// 1. 题库完整性测试 (50关)
-console.log('\n[TEST 1] 题库数据结构与规则引擎闭环验证 (50关)...');
-if (PUZZLE_LEVELS.length !== 50) {
-  throw new Error(`预期 50 关，实际得到 ${PUZZLE_LEVELS.length} 关！`);
+// 1. 题库完整性测试 (60关)
+console.log('\n[TEST 1] 题库数据结构与规则引擎闭环验证 (60关)...');
+if (PUZZLE_LEVELS.length !== 60) {
+  throw new Error(`预期 60 关，实际得到 ${PUZZLE_LEVELS.length} 关！`);
 }
 
 const engine = new GoEngine(9);
@@ -104,6 +104,13 @@ PUZZLE_LEVELS.forEach((p, idx) => {
         throw new Error(`第 ${p.id} 关 best choice 坐标与 validMoves[0] 不匹配！`);
       }
     }
+  } else if (p.type === 'situation_judge') {
+    if (!Array.isArray(p.judgeOptions) || p.judgeOptions.length < 2) {
+      throw new Error(`第 ${p.id} 关为 situation_judge 但缺少 judgeOptions！`);
+    }
+    if (!p.judgeOptions.some(o => o.isCorrect)) {
+      throw new Error(`第 ${p.id} 关 judgeOptions 未设置 isCorrect！`);
+    }
   } else if (p.type === 'identify_liberties' || p.type === 'identify_false_eye' || p.type === 'identify_suicide') {
     if (!p.targetPoints || p.targetPoints.length === 0) {
       throw new Error(`第 ${p.id} 关为点击识别题，但缺少 targetPoints！`);
@@ -116,7 +123,7 @@ PUZZLE_LEVELS.forEach((p, idx) => {
   }
 });
 
-console.log('✅ 40 关全部通过尺寸、字段、图解、抉择项与规则引擎合法性校验！');
+console.log('✅ 60 关全部通过尺寸、字段、图解、抉择项、局势判断与规则引擎合法性校验！');
 
 // 2. AI 战术引擎与对弈模拟验证
 console.log('\n[TEST 2] AI 战术引擎与对弈模拟验证...');
@@ -200,13 +207,14 @@ const voices = ['xiaoxiao', 'xiaoyi', 'yunxia', 'yunxi'];
 const clipTypes = ['intro', 't1', 't2', 'ans', 'win', 'wrong'];
 const universalTypes = [
   'hint_coach', 'step_continue', 'review_best', 'review_mistake', 'review_no_mistake',
+  'review_turning', 'telescope_use', 'judge_wrong',
   'err_choice_badge', 'err_occupied', 'err_suicide', 
   'err_false_eye', 'err_not_eye', 'err_goal', 'err_liberty',
   'match_ai_atari', 'match_atari', 'match_capture', 'match_win', 'match_lose', 'match_promote'
 ];
 let missingClips = 0;
 
-for (let id = 1; id <= 50; id++) {
+for (let id = 1; id <= 60; id++) {
   clipTypes.forEach(type => {
     const filename = `p${id}_${type}.mp3`;
     voices.forEach(v => {
@@ -246,7 +254,7 @@ if (/['"`]\/api\/tts/.test(voiceContent)) {
   throw new Error('js/voice.js 存在未实现的 /api/tts 调用！');
 }
 
-console.log('✅ 全部 50 关 4 套音色（共 1,272 个教学与交互提示语音 MP3）及离线缓存清单校验通过！');
+console.log('✅ 全部 60 关 4 套音色（共 1,524 个教学与交互提示语音 MP3）及离线缓存清单校验通过！');
 console.log('====================================================');
 console.log('🎉 自动化测试通过，符合 AGENTS.md 准则！');
 console.log('====================================================');
