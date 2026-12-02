@@ -4,7 +4,22 @@
 
 ---
 
-## [v1.8.0] - 2026-12-02 (当前最新)
+## [v1.8.1] - 2026-12-02 (当前最新)
+
+### 🛠️ 深度缺陷修复：iPad 全按钮可点验证 · 居中设置浮层 · 极速热更新与真机级 E2E 测试
+- **修复 iPad 竖屏设置面板被裁切失效（[index.html](file:///Users/arthurliang/Documents/vibe%20coding/kids%20%E5%9B%B4%E6%A3%8B/index.html)、[css/style.css](file:///Users/arthurliang/Documents/vibe%20coding/kids%20%E5%9B%B4%E6%A3%8B/css/style.css)、[js/app.js](file:///Users/arthurliang/Documents/vibe%20coding/kids%20%E5%9B%B4%E6%A3%8B/js/app.js)）**：
+  - 将易被一屏锁死父容器截断的折叠抽屉升级为独立居中浮层弹窗 `#matchSettingsModal`，模式切换、棋盘路数、气数与地盘雷达开关在横屏/竖屏/手机全视口均居中完整可点，并与闯关模式辅助开关双向同步。
+- **修复触控拦截与对弈操作流顺手性（[js/app.js](file:///Users/arthurliang/Documents/vibe%20coding/kids%20%E5%9B%B4%E6%A3%8B/js/app.js)）**：
+  - 移除 `boardWrapper` 上阻碍点击合成的 `touchstart` `preventDefault()`，仅保留 `touchmove` 防误滑拦截。
+  - 清理主操作区低效按钮，核心 2×2 聚焦为 `悔棋一步`、`停一手`、`📋 结算复盘`、`重新开局`；新增随时结算复盘与复盘 SVG 走势图节点点击跳转，解除复盘模式对竖屏滚动的锁定。
+- **修复 Service Worker 缓存混用导致按钮失效（[sw.js](file:///Users/arthurliang/Documents/vibe%20coding/kids%20%E5%9B%B4%E6%A3%8B/sw.js)、[build_standalone.py](file:///Users/arthurliang/Documents/vibe%20coding/kids%20%E5%9B%B4%E6%A3%8B/build_standalone.py)）**：
+  - 为 `style.css` 与全部 `js/*.js` 引入 `?v=181` 缓存破除参数，调整 `sw.js` 安装策略（核心文件就绪即 `skipWaiting` + 绕过 HTTP 缓存），避免新旧版本混用造成按钮绑定中断；同步升级离线构建正则。
+- **新增 Headless Chrome 全视口真机级 E2E 回归测试（[tests/e2e_browser.test.js](file:///Users/arthurliang/Documents/vibe%20coding/kids%20%E5%9B%B4%E6%A3%8B/tests/e2e_browser.test.js)）**：
+  - 在 5 种 iPad/手机分辨率下实测验证 0 报错、棋盘居中不溢出、落子/悔棋/设置弹窗/结算复盘/走势图点击/勋章馆全流程所有按钮真实可点。
+
+---
+
+## [v1.8.0] - 2026-12-02
 
 ### 📱 iPad 一屏锁屏操控 · 🎯 99围棋14级庄园AI · 🔍 静默对弈与全盘复盘精讲
 针对小朋友日常在 iPad 练习【🥇 庄园争夺战】时反馈的滑屏误触、棋盘焦点不够、训练强度偏低及对局中提示干扰等痛点进行全面重塑：

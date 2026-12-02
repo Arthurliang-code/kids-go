@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#ff6b81">
 
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=181">
 </head>
 <body>
 
@@ -247,7 +247,7 @@
           </div>
         </div>
 
-        <!-- 对战专用控制按钮（高频操作露明，低频设置收纳进可折叠抽屉，取消对局中支招以保证独立思考） -->
+        <!-- 对战专用控制按钮（高频操作露明，低频设置收进居中弹窗，对弈全程静默无提示） -->
         <div id="matchControls" style="display: none; flex-direction: column; gap: 10px;">
           <!-- 对手段位一键切换（默认 14K 小狐，精准对标 99 围棋 14 级） -->
           <div class="rank-selector-row">
@@ -269,55 +269,18 @@
             <button class="btn-fun btn-secondary" id="btnPass">
               <span>✋</span> 停一手
             </button>
+            <button class="btn-fun btn-green" id="btnFinishAndReview">
+              <span>📋</span> 结算复盘
+            </button>
             <button class="btn-fun btn-accent" id="btnRestart">
               <span>🔄</span> 重新开局
             </button>
-            <button class="btn-fun btn-settings" id="btnToggleMatchSettings">
-              <span>⚙️</span> 对局设置
-            </button>
           </div>
 
-          <!-- 🔭 庄园争夺战专属主动武器：【大场望远镜】 -->
-          <button class="btn-fun btn-telescope" id="btnTelescope" style="width: 100%;">
-            <span>🔭</span> 大场望远镜 · 找大场 3 处 (<span id="telescopeUsesText">2/2</span>)
+          <!-- 全宽【⚙️ 对局设置】入口：打开居中浮层配置模式、棋盘路数、雷达与法宝 -->
+          <button class="btn-fun btn-settings" id="btnToggleMatchSettings" style="width: 100%;">
+            <span>⚙️</span> 对局设置（模式 / 路数 / 雷达）
           </button>
-
-          <!-- 可折叠低频设置抽屉：默认收起，保证iPad一屏清爽不滚动 -->
-          <div class="match-settings-drawer" id="matchSettingsDrawer">
-            <!-- 双对战模式切换卡：默认【🥇 庄园争夺战】 -->
-            <div class="match-mode-switcher" id="matchModeSwitcher">
-              <button class="match-mode-card active" id="btnModeTerritory">
-                <span class="mode-card-title">🥇 庄园争夺战</span>
-                <span class="mode-card-sub">比地盘控大局 (推荐)</span>
-              </button>
-              <button class="match-mode-card" id="btnModeCapture">
-                <span class="mode-card-title">⚔️ 吃子大战</span>
-                <span class="mode-card-sub">入门吃满5子赢</span>
-              </button>
-            </div>
-
-            <!-- 🎒 已装备法宝速览条 -->
-            <div class="match-weapons-bar" id="matchWeaponsBar"></div>
-
-            <!-- 对局设置选项 -->
-            <div class="toggle-row">
-              <span>棋盘规格</span>
-              <select id="selectBoardSize" style="padding: 6px 10px; border-radius: 8px; border: 1px solid #ddd; font-weight: 700; background: #fff;">
-                <option value="9" selected>9路盘 (14级主力)</option>
-                <option value="13">13路盘 (中盘实战)</option>
-                <option value="19">19路盘 (标准大盘)</option>
-              </select>
-            </div>
-
-            <div class="toggle-row" id="captureTargetRow" style="display: none;">
-              <span>吃子目标</span>
-              <select id="selectGameMode" style="padding: 6px 10px; border-radius: 8px; border: 1px solid #ddd; font-weight: 700; background: #fff;">
-                <option value="territory" selected>🏰 庄园争夺战 (比地盘谁大)</option>
-                <option value="capture" data-target="5">⚔️ 吃子大战 (先吃5子赢)</option>
-                <option value="capture" data-target="3">⚔️ 吃子大战 (先吃3子赢)</option>
-              </select>
-            </div>
-          </div>
         </div>
 
         <!-- 局后“全盘深度复盘总结与精讲”控制面板 -->
@@ -422,12 +385,77 @@
     </div>
   </div>
 
+  <!-- 居中浮层「⚙️ 对局设置」弹窗（保证iPad任何屏幕尺寸均完整可点、不裁切） -->
+  <div class="modal-overlay" id="matchSettingsModal">
+    <div class="modal-content match-settings-modal-card">
+      <h3 class="modal-title" style="font-size: 22px; color: #2d3436; margin-bottom: 12px;">⚙️ 对局设置</h3>
+      <div class="match-settings-modal-body">
+        <!-- 双对战模式切换卡：默认【🥇 庄园争夺战】 -->
+        <div class="match-mode-switcher" id="matchModeSwitcher">
+          <button class="match-mode-card active" id="btnModeTerritory">
+            <span class="mode-card-title">🥇 庄园争夺战</span>
+            <span class="mode-card-sub">比地盘控大局 (推荐)</span>
+          </button>
+          <button class="match-mode-card" id="btnModeCapture">
+            <span class="mode-card-title">⚔️ 吃子大战</span>
+            <span class="mode-card-sub">入门吃满5子赢</span>
+          </button>
+        </div>
+
+        <!-- 棋盘规格与吃子目标 -->
+        <div class="toggle-row">
+          <span>棋盘规格</span>
+          <select id="selectBoardSize" style="padding: 8px 12px; border-radius: 10px; border: 1.5px solid #dfe4ea; font-weight: 800; background: #fff; font-size: 14px;">
+            <option value="9" selected>9路盘 (14级主力)</option>
+            <option value="13">13路盘 (中盘实战)</option>
+            <option value="19">19路盘 (标准大盘)</option>
+          </select>
+        </div>
+
+        <div class="toggle-row" id="captureTargetRow" style="display: none;">
+          <span>吃子目标</span>
+          <select id="selectGameMode" style="padding: 8px 12px; border-radius: 10px; border: 1.5px solid #dfe4ea; font-weight: 800; background: #fff; font-size: 14px;">
+            <option value="territory" selected>🏰 庄园争夺战 (比地盘谁大)</option>
+            <option value="capture" data-target="5">⚔️ 吃子大战 (先吃5子赢)</option>
+            <option value="capture" data-target="3">⚔️ 吃子大战 (先吃3子赢)</option>
+          </select>
+        </div>
+
+        <!-- 辅助开关（与主面板双向同步） -->
+        <div class="toggle-row">
+          <span>🟢 气数与危险预警提示</span>
+          <label class="switch">
+            <input type="checkbox" id="matchToggleLiberties">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <span>🗺️ 地盘与势力雷达 (看得见的庄园)</span>
+          <label class="switch">
+            <input type="checkbox" id="matchToggleRadar">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <!-- 🎒 已装备法宝与大场望远镜（仅需时手动点开使用） -->
+        <div class="match-weapons-bar" id="matchWeaponsBar"></div>
+        <button class="btn-fun btn-telescope" id="btnTelescope" style="width: 100%; min-height: 46px; font-size: 15px;">
+          <span>🔭</span> 大场望远镜 · 找大场 3 处 (<span id="telescopeUsesText">2/2</span>)
+        </button>
+      </div>
+      <button class="btn-fun btn-green" id="btnCloseMatchSettings" style="width: 100%; font-size: 17px; margin-top: 14px;">
+        完成设置
+      </button>
+    </div>
+  </div>
+
   <!-- 模块化脚本加载 -->
-  <script src="js/audio.js"></script>
-  <script src="js/voice.js"></script>
-  <script src="js/go-engine.js"></script>
-  <script src="js/puzzles.js"></script>
-  <script src="js/ai.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/audio.js?v=181"></script>
+  <script src="js/voice.js?v=181"></script>
+  <script src="js/go-engine.js?v=181"></script>
+  <script src="js/puzzles.js?v=181"></script>
+  <script src="js/ai.js?v=181"></script>
+  <script src="js/app.js?v=181"></script>
 </body>
 </html>

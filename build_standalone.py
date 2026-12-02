@@ -71,9 +71,10 @@ def build_html_bundle(packs_to_include, bitrate='24k'):
     html = index_html
     html = re.sub(r'<link rel="apple-touch-icon"[^>]*>', '', html)
     html = re.sub(r'<link rel="manifest"[^>]*>', '', html)
-    html = html.replace(
-        '<link rel="stylesheet" href="css/style.css">',
-        f'<link rel="apple-touch-icon" href="{icon_data_uri}">\n  <style>\n{style_css}\n  </style>'
+    html = re.sub(
+        r'<link rel="stylesheet" href="css/style\.css[^"]*">',
+        lambda _: f'<link rel="apple-touch-icon" href="{icon_data_uri}">\n  <style>\n{style_css}\n  </style>',
+        html
     )
 
     # 同步下拉框仅展示当前离线包实际内嵌的音色，防止切换后缺失

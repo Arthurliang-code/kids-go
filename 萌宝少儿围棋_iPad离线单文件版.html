@@ -2038,19 +2038,25 @@ input:checked + .slider:before {
   box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.25);
 }
 
-/* 可折叠低频设置抽屉 */
-.match-settings-drawer {
-  display: none;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1.5px solid #e1e8ed;
+/* 居中浮层「⚙️ 对局设置」弹窗卡片 */
+.match-settings-modal-card {
+  max-width: 440px;
+  width: 92vw;
+  max-height: 86dvh;
+  overflow-y: auto;
+  padding: 20px 18px;
 }
 
-.match-settings-drawer.open {
+.match-settings-modal-body {
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.match-settings-modal-body .toggle-row {
+  background: #f8f9fa;
+  border: 1.5px solid #edf0f4;
 }
 
 .side-toggles-group {
@@ -2059,13 +2065,10 @@ input:checked + .slider:before {
   gap: 8px;
 }
 
-/* 对弈模式（未进入复盘、未展开设置时）隐藏辅助开关，彻底消除侧栏滚动 */
-body.match-mode-active:not(.review-mode-active) #petCard {
+/* 对弈模式与复盘模式下隐藏底部独立开关（对弈期间统一在居中【⚙️ 对局设置】弹窗调整） */
+body.match-mode-active:not(.review-mode-active) #petCard,
+body.match-mode-active .side-toggles-group {
   display: none !important;
-}
-
-body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-toggles-group {
-  display: none;
 }
 
 /* 平板端 (iPad) 对弈一屏锁死 + 棋盘绝对 C 位 */
@@ -2073,6 +2076,11 @@ body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-
   body.match-mode-active:not(.review-mode-active) {
     height: 100dvh;
     overflow: hidden !important;
+  }
+
+  body.match-mode-active.review-mode-active {
+    height: auto;
+    overflow-y: auto !important;
   }
 
   body.match-mode-active .top-header {
@@ -2125,10 +2133,23 @@ body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-
   }
 
   body.match-mode-active .side-panel {
-    width: 315px;
-    max-height: calc(100dvh - 115px);
+    width: 325px;
+    max-height: calc(100dvh - 110px);
     overflow-y: auto;
     padding-right: 2px;
+  }
+
+  body.review-mode-active .side-panel {
+    width: 335px;
+    max-height: none;
+    overflow: visible;
+    gap: 8px;
+  }
+
+  body.review-mode-active .side-panel .btn-fun {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 15px;
   }
 
   body.review-mode-active .board-wrapper {
@@ -2159,8 +2180,8 @@ body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-
 
   body.match-mode-active:not(.review-mode-active) .board-wrapper {
     padding: 14px;
-    width: clamp(400px, min(calc(100dvh - 335px), 86vw), 600px);
-    height: clamp(400px, min(calc(100dvh - 335px), 86vw), 600px);
+    width: clamp(400px, min(calc(100dvh - 340px), 86vw), 590px);
+    height: clamp(400px, min(calc(100dvh - 340px), 86vw), 590px);
   }
 
   body.match-mode-active:not(.review-mode-active) .side-panel {
@@ -2175,6 +2196,24 @@ body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-
 
   body.match-mode-active:not(.review-mode-active) .score-box {
     padding: 7px 12px;
+  }
+
+  body.review-mode-active .game-layout {
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  body.review-mode-active .board-column,
+  body.review-mode-active .side-panel {
+    width: min(620px, 90vw);
+    max-width: none;
+  }
+
+  body.review-mode-active .board-wrapper {
+    width: clamp(340px, 56vw, 460px);
+    height: clamp(340px, 56vw, 460px);
+    padding: 12px;
   }
 }
 
@@ -2275,7 +2314,7 @@ body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 190px;
+  max-height: 115px;
   overflow-y: auto;
   padding-right: 2px;
 }
@@ -2571,7 +2610,7 @@ body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-
           </div>
         </div>
 
-        <!-- 对战专用控制按钮（高频操作露明，低频设置收纳进可折叠抽屉，取消对局中支招以保证独立思考） -->
+        <!-- 对战专用控制按钮（高频操作露明，低频设置收进居中弹窗，对弈全程静默无提示） -->
         <div id="matchControls" style="display: none; flex-direction: column; gap: 10px;">
           <!-- 对手段位一键切换（默认 14K 小狐，精准对标 99 围棋 14 级） -->
           <div class="rank-selector-row">
@@ -2593,55 +2632,18 @@ body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-
             <button class="btn-fun btn-secondary" id="btnPass">
               <span>✋</span> 停一手
             </button>
+            <button class="btn-fun btn-green" id="btnFinishAndReview">
+              <span>📋</span> 结算复盘
+            </button>
             <button class="btn-fun btn-accent" id="btnRestart">
               <span>🔄</span> 重新开局
             </button>
-            <button class="btn-fun btn-settings" id="btnToggleMatchSettings">
-              <span>⚙️</span> 对局设置
-            </button>
           </div>
 
-          <!-- 🔭 庄园争夺战专属主动武器：【大场望远镜】 -->
-          <button class="btn-fun btn-telescope" id="btnTelescope" style="width: 100%;">
-            <span>🔭</span> 大场望远镜 · 找大场 3 处 (<span id="telescopeUsesText">2/2</span>)
+          <!-- 全宽【⚙️ 对局设置】入口：打开居中浮层配置模式、棋盘路数、雷达与法宝 -->
+          <button class="btn-fun btn-settings" id="btnToggleMatchSettings" style="width: 100%;">
+            <span>⚙️</span> 对局设置（模式 / 路数 / 雷达）
           </button>
-
-          <!-- 可折叠低频设置抽屉：默认收起，保证iPad一屏清爽不滚动 -->
-          <div class="match-settings-drawer" id="matchSettingsDrawer">
-            <!-- 双对战模式切换卡：默认【🥇 庄园争夺战】 -->
-            <div class="match-mode-switcher" id="matchModeSwitcher">
-              <button class="match-mode-card active" id="btnModeTerritory">
-                <span class="mode-card-title">🥇 庄园争夺战</span>
-                <span class="mode-card-sub">比地盘控大局 (推荐)</span>
-              </button>
-              <button class="match-mode-card" id="btnModeCapture">
-                <span class="mode-card-title">⚔️ 吃子大战</span>
-                <span class="mode-card-sub">入门吃满5子赢</span>
-              </button>
-            </div>
-
-            <!-- 🎒 已装备法宝速览条 -->
-            <div class="match-weapons-bar" id="matchWeaponsBar"></div>
-
-            <!-- 对局设置选项 -->
-            <div class="toggle-row">
-              <span>棋盘规格</span>
-              <select id="selectBoardSize" style="padding: 6px 10px; border-radius: 8px; border: 1px solid #ddd; font-weight: 700; background: #fff;">
-                <option value="9" selected>9路盘 (14级主力)</option>
-                <option value="13">13路盘 (中盘实战)</option>
-                <option value="19">19路盘 (标准大盘)</option>
-              </select>
-            </div>
-
-            <div class="toggle-row" id="captureTargetRow" style="display: none;">
-              <span>吃子目标</span>
-              <select id="selectGameMode" style="padding: 6px 10px; border-radius: 8px; border: 1px solid #ddd; font-weight: 700; background: #fff;">
-                <option value="territory" selected>🏰 庄园争夺战 (比地盘谁大)</option>
-                <option value="capture" data-target="5">⚔️ 吃子大战 (先吃5子赢)</option>
-                <option value="capture" data-target="3">⚔️ 吃子大战 (先吃3子赢)</option>
-              </select>
-            </div>
-          </div>
         </div>
 
         <!-- 局后“全盘深度复盘总结与精讲”控制面板 -->
@@ -2742,6 +2744,71 @@ body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-
       </div>
       <button class="btn-fun btn-green" id="btnCloseInstallGuide" style="width: 100%; font-size: 19px; padding: 14px;">
         我知道啦，开始下棋！
+      </button>
+    </div>
+  </div>
+
+  <!-- 居中浮层「⚙️ 对局设置」弹窗（保证iPad任何屏幕尺寸均完整可点、不裁切） -->
+  <div class="modal-overlay" id="matchSettingsModal">
+    <div class="modal-content match-settings-modal-card">
+      <h3 class="modal-title" style="font-size: 22px; color: #2d3436; margin-bottom: 12px;">⚙️ 对局设置</h3>
+      <div class="match-settings-modal-body">
+        <!-- 双对战模式切换卡：默认【🥇 庄园争夺战】 -->
+        <div class="match-mode-switcher" id="matchModeSwitcher">
+          <button class="match-mode-card active" id="btnModeTerritory">
+            <span class="mode-card-title">🥇 庄园争夺战</span>
+            <span class="mode-card-sub">比地盘控大局 (推荐)</span>
+          </button>
+          <button class="match-mode-card" id="btnModeCapture">
+            <span class="mode-card-title">⚔️ 吃子大战</span>
+            <span class="mode-card-sub">入门吃满5子赢</span>
+          </button>
+        </div>
+
+        <!-- 棋盘规格与吃子目标 -->
+        <div class="toggle-row">
+          <span>棋盘规格</span>
+          <select id="selectBoardSize" style="padding: 8px 12px; border-radius: 10px; border: 1.5px solid #dfe4ea; font-weight: 800; background: #fff; font-size: 14px;">
+            <option value="9" selected>9路盘 (14级主力)</option>
+            <option value="13">13路盘 (中盘实战)</option>
+            <option value="19">19路盘 (标准大盘)</option>
+          </select>
+        </div>
+
+        <div class="toggle-row" id="captureTargetRow" style="display: none;">
+          <span>吃子目标</span>
+          <select id="selectGameMode" style="padding: 8px 12px; border-radius: 10px; border: 1.5px solid #dfe4ea; font-weight: 800; background: #fff; font-size: 14px;">
+            <option value="territory" selected>🏰 庄园争夺战 (比地盘谁大)</option>
+            <option value="capture" data-target="5">⚔️ 吃子大战 (先吃5子赢)</option>
+            <option value="capture" data-target="3">⚔️ 吃子大战 (先吃3子赢)</option>
+          </select>
+        </div>
+
+        <!-- 辅助开关（与主面板双向同步） -->
+        <div class="toggle-row">
+          <span>🟢 气数与危险预警提示</span>
+          <label class="switch">
+            <input type="checkbox" id="matchToggleLiberties">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <span>🗺️ 地盘与势力雷达 (看得见的庄园)</span>
+          <label class="switch">
+            <input type="checkbox" id="matchToggleRadar">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <!-- 🎒 已装备法宝与大场望远镜（仅需时手动点开使用） -->
+        <div class="match-weapons-bar" id="matchWeaponsBar"></div>
+        <button class="btn-fun btn-telescope" id="btnTelescope" style="width: 100%; min-height: 46px; font-size: 15px;">
+          <span>🔭</span> 大场望远镜 · 找大场 3 处 (<span id="telescopeUsesText">2/2</span>)
+        </button>
+      </div>
+      <button class="btn-fun btn-green" id="btnCloseMatchSettings" style="width: 100%; font-size: 17px; margin-top: 14px;">
+        完成设置
       </button>
     </div>
   </div>
@@ -9794,9 +9861,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnRestart = document.getElementById('btnRestart');
   const btnUndo = document.getElementById('btnUndo');
   const btnPass = document.getElementById('btnPass');
+  const btnFinishAndReview = document.getElementById('btnFinishAndReview');
   const selectOpponentRank = document.getElementById('selectOpponentRank');
   const btnToggleMatchSettings = document.getElementById('btnToggleMatchSettings');
-  const matchSettingsDrawer = document.getElementById('matchSettingsDrawer');
+  const matchSettingsModal = document.getElementById('matchSettingsModal');
+  const btnCloseMatchSettings = document.getElementById('btnCloseMatchSettings');
+  const matchToggleLiberties = document.getElementById('matchToggleLiberties');
+  const matchToggleRadar = document.getElementById('matchToggleRadar');
   const toggleLiberties = document.getElementById('toggleLiberties');
   const toggleRadar = document.getElementById('toggleRadar');
   const toggleSound = document.getElementById('toggleSound');
@@ -9939,21 +10010,20 @@ document.addEventListener('DOMContentLoaded', () => {
   let expandRingCoord = null;   // 🏰 筑城金印扩地光环坐标
   let minTerritoryDiff = 0;     // 记录对局中最大落后差值（用于判定逆风翻盘勋章）
   let activeReviewTab = 'mistakes'; // 'mistakes' | 'highlights' | 'turning'
-  let isMatchSettingsOpen = false;  // 对弈侧边栏低频设置抽屉开关
 
   // 同步 body 模式类名（用于 iPad 一屏锁死防误滑与棋盘视觉 C 位最大化）
   function syncBodyModeClasses() {
     if (document.body && document.body.classList) {
       document.body.classList.toggle('match-mode-active', currentMode === 'match');
       document.body.classList.toggle('review-mode-active', currentMode === 'match' && isReviewMode);
-      document.body.classList.toggle('match-settings-open', currentMode === 'match' && isMatchSettingsOpen);
     }
-    if (matchSettingsDrawer) {
-      matchSettingsDrawer.classList.toggle('open', isMatchSettingsOpen);
-    }
-    if (btnToggleMatchSettings) {
-      btnToggleMatchSettings.classList.toggle('open', isMatchSettingsOpen);
-    }
+  }
+
+  function syncSettingsToggles() {
+    if (toggleLiberties) toggleLiberties.checked = showLiberties;
+    if (matchToggleLiberties) matchToggleLiberties.checked = showLiberties;
+    if (toggleRadar) toggleRadar.checked = isRadarEnabled;
+    if (matchToggleRadar) matchToggleRadar.checked = isRadarEnabled;
   }
 
   // 读取并应用记忆的对手难度（默认 index 1 = 14K 机智小狐，约 99 围棋 14 级）
@@ -11033,13 +11103,11 @@ document.addEventListener('DOMContentLoaded', () => {
     drawBoard();
   });
 
-  // 双层触控防滑：在 iOS Safari / iPad 触摸棋盘及木框时阻止默认滚动与弹性回弹
+  // 防滑拦截：在 iOS Safari / iPad 拖动棋盘及木框时阻止默认滚动与弹性回弹（保留 touchstart 正常响应点击与手势）
   if (boardWrapper && typeof boardWrapper.addEventListener === 'function') {
-    const preventBoardTouchScroll = (e) => {
+    boardWrapper.addEventListener('touchmove', (e) => {
       if (e && typeof e.preventDefault === 'function') e.preventDefault();
-    };
-    boardWrapper.addEventListener('touchstart', preventBoardTouchScroll, { passive: false });
-    boardWrapper.addEventListener('touchmove', preventBoardTouchScroll, { passive: false });
+    }, { passive: false });
   }
 
   // ====== 5. 业务落子与闯关判定 ======
@@ -12573,9 +12641,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     const curPt = reviewCursor > 0 ? pts[Math.min(reviewCursor - 1, pts.length - 1)] : pts[0];
 
+    const hitZones = pts.map(p =>
+      `<rect x="${(p.px - 6).toFixed(1)}" y="0" width="12" height="${h}" fill="transparent" data-move="${p.moveNum}" style="cursor:pointer;"/>`
+    ).join('');
+
     reviewChartBox.innerHTML = `
       <div class="review-chart-title">
-        <span>📈 全盘局势走势（绿高黑优 / 橙低白优）</span>
+        <span>📈 局势走势（点节点可跳转）</span>
         <span>终局 ${diffStr}</span>
       </div>
       <svg viewBox="0 0 ${w} ${h}" width="100%" height="56" style="display:block; background:#fafcff; border-radius:8px;">
@@ -12583,8 +12655,22 @@ document.addEventListener('DOMContentLoaded', () => {
         <path d="${pathD}" fill="none" stroke="#0984e3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         ${markerDots.join('')}
         ${curPt ? `<circle cx="${curPt.px.toFixed(1)}" cy="${curPt.py.toFixed(1)}" r="4.5" fill="#ffa502" stroke="#2d3436" stroke-width="1.5"/>` : ''}
+        ${hitZones}
       </svg>
     `;
+    const svgEl = reviewChartBox.querySelector('svg');
+    if (svgEl) {
+      svgEl.onclick = (e) => {
+        const mvAttr = e.target && e.target.getAttribute ? e.target.getAttribute('data-move') : null;
+        if (mvAttr) {
+          const mvNum = parseInt(mvAttr, 10);
+          if (!Number.isNaN(mvNum)) {
+            SoundEffects.playClick();
+            renderReviewStep(mvNum);
+          }
+        }
+      };
+    }
   }
 
   // 渲染复盘分类清单（失误 / 妙招 / 转折）
@@ -12790,8 +12876,8 @@ document.addEventListener('DOMContentLoaded', () => {
     syncBodyModeClasses();
     if (!isCaptureGameMode && isWeaponUnlocked('radar')) {
       isRadarEnabled = true;
-      if (toggleRadar) toggleRadar.checked = true;
     }
+    syncSettingsToggles();
     if (btnModeTerritory) btnModeTerritory.classList.toggle('active', !isCaptureGameMode);
     if (btnModeCapture) btnModeCapture.classList.toggle('active', isCaptureGameMode);
     if (captureTargetRow) captureTargetRow.style.display = isCaptureGameMode ? 'flex' : 'none';
@@ -12817,7 +12903,7 @@ document.addEventListener('DOMContentLoaded', () => {
     clearFollowUpTimers();
     hidePuzzleAnswer();
     currentMode = 'match';
-    isMatchSettingsOpen = false;
+    if (matchSettingsModal) matchSettingsModal.classList.remove('show');
     syncBodyModeClasses();
     if (petCard) petCard.classList.remove('mode-teach');
     if (academyStepPills) academyStepPills.style.display = 'none';
@@ -12846,8 +12932,8 @@ document.addEventListener('DOMContentLoaded', () => {
     matchControls.style.display = 'none';
     if (reviewControls) reviewControls.style.display = 'none';
     isReviewMode = false;
-    isMatchSettingsOpen = false;
     reviewHighlight = null;
+    if (matchSettingsModal) matchSettingsModal.classList.remove('show');
     currentMode = 'academy';
     syncBodyModeClasses();
     petAvatar.textContent = '🐼';
@@ -12894,17 +12980,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (answerRevealBox) answerRevealBox.style.display = 'none';
     if (reviewControls) reviewControls.style.display = 'none';
     isReviewMode = false;
-    isMatchSettingsOpen = false;
     reviewHighlight = null;
+    if (matchSettingsModal) matchSettingsModal.classList.remove('show');
     currentMode = 'badges';
     syncBodyModeClasses();
     renderBadges();
   };
 
   // 悔棋
-  btnUndo.onclick = () => {
-    SoundEffects.playClick();
-    if (currentMode === 'match') {
+  if (btnUndo) {
+    btnUndo.onclick = () => {
+      if (currentMode !== 'match' || isReviewMode || isAITurn) return;
+      SoundEffects.playClick();
       clearAITimer();
       clearHint();
       // 撤回玩家和 AI 各一步
@@ -12915,49 +13002,75 @@ document.addEventListener('DOMContentLoaded', () => {
       updateCachedInfluence();
       drawBoard();
       updateScoreDisplay();
-    }
-  };
+    };
+  }
 
   // 重开局
-  btnRestart.onclick = () => {
-    SoundEffects.playClick();
-    clearAITimer();
-    clearHint();
-    resetMatch();
-  };
+  if (btnRestart) {
+    btnRestart.onclick = () => {
+      SoundEffects.playClick();
+      clearAITimer();
+      clearHint();
+      resetMatch();
+    };
+  }
 
-  // 虚手
-  btnPass.onclick = () => {
-    SoundEffects.playClick();
-    clearAITimer();
-    clearHint();
-    const prevBoard = engine.board.map(r => [...r]);
-    engine.pass();
-    const passEst = engine.estimateTerritory();
-    matchMoveLog.push({
-      moveNum: matchMoveLog.length + 1,
-      color: BLACK,
-      isPass: true,
-      territoryDiff: passEst.blackScore - passEst.whiteScore,
-      boardBefore: prevBoard,
-      boardAfter: engine.board.map(r => [...r]),
-      capturedAfter: { ...engine.capturedStones }
-    });
-    updateCachedInfluence();
-    drawBoard();
-    updateScoreDisplay();
-    if (!checkGameEnd()) {
-      isAITurn = true;
-      aiTimer = setTimeout(() => {
-        aiTimer = null;
-        if (currentMode !== 'match' || engine.turn !== WHITE) {
-          isAITurn = false;
-          return;
-        }
-        aiMove();
-      }, 520);
-    }
-  };
+  // 虚手（停一手）
+  if (btnPass) {
+    btnPass.onclick = () => {
+      if (currentMode !== 'match' || isReviewMode || isAITurn) return;
+      SoundEffects.playClick();
+      clearAITimer();
+      clearHint();
+      const prevBoard = engine.board.map(r => [...r]);
+      engine.pass();
+      const passEst = engine.estimateTerritory();
+      matchMoveLog.push({
+        moveNum: matchMoveLog.length + 1,
+        color: BLACK,
+        isPass: true,
+        territoryDiff: passEst.blackScore - passEst.whiteScore,
+        boardBefore: prevBoard,
+        boardAfter: engine.board.map(r => [...r]),
+        capturedAfter: { ...engine.capturedStones }
+      });
+      updateCachedInfluence();
+      drawBoard();
+      updateScoreDisplay();
+      if (!checkGameEnd()) {
+        isAITurn = true;
+        aiTimer = setTimeout(() => {
+          aiTimer = null;
+          if (currentMode !== 'match' || engine.turn !== WHITE) {
+            isAITurn = false;
+            return;
+          }
+          aiMove();
+        }, 520);
+      }
+    };
+  }
+
+  // 📋 结算复盘：支持对弈满 2 手后随时点目终局并进入全盘复盘精讲
+  if (btnFinishAndReview) {
+    btnFinishAndReview.onclick = () => {
+      if (currentMode !== 'match' || isReviewMode) return;
+      SoundEffects.playClick();
+      if (matchMoveLog.length < 2) {
+        if (turnBannerText) turnBannerText.textContent = "先至少下 2 手再结算复盘哦！";
+        return;
+      }
+      clearAITimer();
+      clearHint();
+      if (isCaptureGameMode) {
+        startMatchReview();
+      } else {
+        const est = engine.estimateTerritory();
+        const playerWon = est.blackScore > est.whiteScore;
+        handleGameOver(playerWon, `本局提前结算：黑棋 ${est.blackScore} 目 vs 白棋 ${est.whiteScore} 目`);
+      }
+    };
+  }
 
   // 对手难度切换（默认 14K 小狐，可一键切到 18K/14K/10K/5K/1D）
   if (selectOpponentRank) {
@@ -12972,25 +13085,55 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  // 折叠/展开对局设置抽屉（模式、棋盘规格、辅助开关）
-  if (btnToggleMatchSettings) {
+  // 打开/关闭居中浮层【⚙️ 对局设置】弹窗
+  if (btnToggleMatchSettings && matchSettingsModal) {
     btnToggleMatchSettings.onclick = () => {
       SoundEffects.playClick();
-      isMatchSettingsOpen = !isMatchSettingsOpen;
-      syncBodyModeClasses();
+      syncSettingsToggles();
+      matchSettingsModal.classList.add('show');
+    };
+  }
+  if (btnCloseMatchSettings && matchSettingsModal) {
+    btnCloseMatchSettings.onclick = () => {
+      SoundEffects.playClick();
+      matchSettingsModal.classList.remove('show');
+    };
+    matchSettingsModal.addEventListener('click', (e) => {
+      if (e.target === matchSettingsModal) {
+        matchSettingsModal.classList.remove('show');
+      }
+    });
+  }
+
+  // 气数开关（主开关与对局设置弹窗双向同步）
+  if (toggleLiberties) {
+    toggleLiberties.onchange = (e) => {
+      showLiberties = e.target.checked;
+      syncSettingsToggles();
+      drawBoard();
+    };
+  }
+  if (matchToggleLiberties) {
+    matchToggleLiberties.onchange = (e) => {
+      showLiberties = e.target.checked;
+      syncSettingsToggles();
+      drawBoard();
     };
   }
 
-  // 气数开关
-  toggleLiberties.onchange = (e) => {
-    showLiberties = e.target.checked;
-    drawBoard();
-  };
-
-  // 地盘与势力雷达开关
+  // 地盘与势力雷达开关（主开关与对局设置弹窗双向同步）
   if (toggleRadar) {
     toggleRadar.onchange = (e) => {
       isRadarEnabled = e.target.checked;
+      syncSettingsToggles();
+      updateCachedInfluence();
+      drawBoard();
+    };
+  }
+  if (matchToggleRadar) {
+    matchToggleRadar.onchange = (e) => {
+      isRadarEnabled = e.target.checked;
+      syncSettingsToggles();
       updateCachedInfluence();
       drawBoard();
     };

@@ -1,6 +1,6 @@
-// sw.js - Service Worker 离线缓存引擎（v18 iPad沉浸锁屏操控 · 99围棋14级庄园AI · 静默对弈与全盘复盘精讲）
+// sw.js - Service Worker 离线缓存引擎（v18.1 极速激活、居中设置浮层与真机防误滑）
 
-const CACHE_NAME = 'kids-go-v18-ipad-focus-14k-review';
+const CACHE_NAME = 'kids-go-v18-1-ipad-stable';
 
 const STATIC_ASSETS = [
   './',
@@ -63,21 +63,29 @@ VOICE_PACKS.forEach(pack => {
   });
 });
 
-// 安装阶段：预缓存全部关键资源，并立即接管
+// 安装阶段：极速缓存 12 个核心静态代码后立即 skipWaiting，避免 1500+ 语音预缓存阻塞新版本激活
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      await cache.addAll(STATIC_ASSETS.slice(0, 12));
+      const coreAssets = STATIC_ASSETS.slice(0, 12);
       await Promise.allSettled(
+        coreAssets.map(url =>
+          fetch(url, { cache: 'no-cache' }).then(resp => {
+            if (resp && resp.status === 200) return cache.put(url, resp);
+          })
+        )
+      );
+      // 异步后台渐进预缓存音频包，不阻塞新版即时接管
+      Promise.allSettled(
         STATIC_ASSETS.slice(12).map(url =>
-          cache.add(url).catch(err => console.warn('[SW] 音频预缓存跳过:', url, err))
+          cache.match(url, { ignoreSearch: true }).then(hit => hit || cache.add(url).catch(() => {}))
         )
       );
     }).then(() => self.skipWaiting())
   );
 });
 
-// 激活阶段：彻底清理旧版 v1/v2 机械语音缓存
+// 激活阶段：彻底清理旧版缓存并立即接管所有页面
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys().then((keys) => {
@@ -88,11 +96,10 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// 拦截请求：代码文件采用 Network-First（确保最新修改即时生效），音频资源采用 Cache-First
+// 拦截请求：代码文件优先从网络获取最新鲜版本（bypass HTTP cache），音频/图标采用 Cache-First
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
 
-  // 动态实时 TTS 接口直接走网络
   if (url.pathname.startsWith('/api/tts')) {
     return;
   }
@@ -115,9 +122,8 @@ self.addEventListener('fetch', (e) => {
       })
     );
   } else {
-    // HTML / JS / CSS 优先请求最新网络版本，离线时回退缓存
     e.respondWith(
-      fetch(e.request)
+      fetch(e.request, { cache: 'no-cache' })
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
             const responseToCache = networkResponse.clone();

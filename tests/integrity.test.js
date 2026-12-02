@@ -187,14 +187,23 @@ for (let g = 0; g < 6; g++) {
       continue;
     }
 
-    // 确认 14K 不在己方确定实空内无谓自填（非提子、非2气以下危棋周围）
+    // 确认 14K 不在己方确定实空内无谓自填（非提子、非1气救棋、非被包围直三做活）
     if (is14KTurn && mv.captures === 0 && prevEst.territoryMap[mv.y][mv.x] === color) {
       const hasDangerNeighbor = mEng.getNeighbors(mv.x, mv.y).some(nb => {
         if (mEng.board[nb.y][nb.x] !== color) return false;
         const grp = mEng.getGroup(nb.x, nb.y);
         return grp && grp.libertyCount <= 1;
       });
-      if (!hasDangerNeighbor) {
+      const eyeVital = freshAI.detectEyeVitalPoint(mEng, mv.x, mv.y, color);
+      const isSurroundedEyeLiving = Boolean(
+        eyeVital && eyeVital.type === 'make_two_eyes' &&
+        mEng.getNeighbors(mv.x, mv.y).some(nb => {
+          if (mEng.board[nb.y][nb.x] !== color) return false;
+          const grp = mEng.getGroup(nb.x, nb.y);
+          return grp && grp.libertyCount <= 3;
+        })
+      );
+      if (!hasDangerNeighbor && !isSurroundedEyeLiving) {
         throw new Error(`14K 庄园AI 在己方确定实空 (${mv.x},${mv.y}) 无意义自填！`);
       }
     }

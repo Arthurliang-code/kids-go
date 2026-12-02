@@ -2019,19 +2019,25 @@ input:checked + .slider:before {
   box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.25);
 }
 
-/* 可折叠低频设置抽屉 */
-.match-settings-drawer {
-  display: none;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1.5px solid #e1e8ed;
+/* 居中浮层「⚙️ 对局设置」弹窗卡片 */
+.match-settings-modal-card {
+  max-width: 440px;
+  width: 92vw;
+  max-height: 86dvh;
+  overflow-y: auto;
+  padding: 20px 18px;
 }
 
-.match-settings-drawer.open {
+.match-settings-modal-body {
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.match-settings-modal-body .toggle-row {
+  background: #f8f9fa;
+  border: 1.5px solid #edf0f4;
 }
 
 .side-toggles-group {
@@ -2040,13 +2046,10 @@ input:checked + .slider:before {
   gap: 8px;
 }
 
-/* 对弈模式（未进入复盘、未展开设置时）隐藏辅助开关，彻底消除侧栏滚动 */
-body.match-mode-active:not(.review-mode-active) #petCard {
+/* 对弈模式与复盘模式下隐藏底部独立开关（对弈期间统一在居中【⚙️ 对局设置】弹窗调整） */
+body.match-mode-active:not(.review-mode-active) #petCard,
+body.match-mode-active .side-toggles-group {
   display: none !important;
-}
-
-body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-toggles-group {
-  display: none;
 }
 
 /* 平板端 (iPad) 对弈一屏锁死 + 棋盘绝对 C 位 */
@@ -2054,6 +2057,11 @@ body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-
   body.match-mode-active:not(.review-mode-active) {
     height: 100dvh;
     overflow: hidden !important;
+  }
+
+  body.match-mode-active.review-mode-active {
+    height: auto;
+    overflow-y: auto !important;
   }
 
   body.match-mode-active .top-header {
@@ -2106,10 +2114,23 @@ body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-
   }
 
   body.match-mode-active .side-panel {
-    width: 315px;
-    max-height: calc(100dvh - 115px);
+    width: 325px;
+    max-height: calc(100dvh - 110px);
     overflow-y: auto;
     padding-right: 2px;
+  }
+
+  body.review-mode-active .side-panel {
+    width: 335px;
+    max-height: none;
+    overflow: visible;
+    gap: 8px;
+  }
+
+  body.review-mode-active .side-panel .btn-fun {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 15px;
   }
 
   body.review-mode-active .board-wrapper {
@@ -2140,8 +2161,8 @@ body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-
 
   body.match-mode-active:not(.review-mode-active) .board-wrapper {
     padding: 14px;
-    width: clamp(400px, min(calc(100dvh - 335px), 86vw), 600px);
-    height: clamp(400px, min(calc(100dvh - 335px), 86vw), 600px);
+    width: clamp(400px, min(calc(100dvh - 340px), 86vw), 590px);
+    height: clamp(400px, min(calc(100dvh - 340px), 86vw), 590px);
   }
 
   body.match-mode-active:not(.review-mode-active) .side-panel {
@@ -2156,6 +2177,24 @@ body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-
 
   body.match-mode-active:not(.review-mode-active) .score-box {
     padding: 7px 12px;
+  }
+
+  body.review-mode-active .game-layout {
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  body.review-mode-active .board-column,
+  body.review-mode-active .side-panel {
+    width: min(620px, 90vw);
+    max-width: none;
+  }
+
+  body.review-mode-active .board-wrapper {
+    width: clamp(340px, 56vw, 460px);
+    height: clamp(340px, 56vw, 460px);
+    padding: 12px;
   }
 }
 
@@ -2256,7 +2295,7 @@ body.match-mode-active:not(.review-mode-active):not(.match-settings-open) .side-
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 190px;
+  max-height: 115px;
   overflow-y: auto;
   padding-right: 2px;
 }
