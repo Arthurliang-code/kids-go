@@ -14,17 +14,19 @@ const RANKS = [
     name: "18K 萌新小兔",
     animal: "小兔",
     icon: "🐰",
-    title: "吃子棋学徒",
-    desc: "刚刚学会下棋的小白兔，偶尔会走神把棋子送到你嘴边让你练习手筋哦！",
-    quotes: ["你好呀！我们来比比谁先吃到萝卜吧！", "哎呀，这颗棋子怎么跑这儿来啦~", "你真厉害，小兔要加油啦！"],
+    title: "启蒙入门伴侣",
+    desc: "温柔的启蒙小白兔，适合刚接触围棋的小朋友熟悉吃子与围空。",
+    quotes: ["你好呀！我们一起来圈小庄园吧！", "稳稳走好每一步哦~", "你进步真快呢！"],
     tactics: {
-      captureChance: 0.55,
-      escapeChance: 0.45,
-      randomness: 0.65,
-      feedTesujiChance: 0.5, // 主动给小朋友喂招（留出双打吃/门吃/抱吃机会）
+      captureChance: 0.60,
+      escapeChance: 0.55,
+      randomness: 0.42,
+      feedTesujiChance: 0.35, // 启蒙档保留温和喂招机会
       useTesuji: false,
       useLadder: false,
-      searchDepth: 1
+      searchDepth: 1,
+      searchWidth: 4,
+      territoryAwareness: 0.35
     }
   },
   {
@@ -32,17 +34,19 @@ const RANKS = [
     name: "14K 机智小狐",
     animal: "小狐狸",
     icon: "🦊",
-    title: "机灵探索者",
-    desc: "聪明的小狐狸，已经学会保护自己的气和真眼，还会趁机咬一口！",
-    quotes: ["嘻嘻，我可不会轻易让你吃到棋子！", "小心哦，小狐狸的眼睛很尖的！", "这步棋有两下子嘛！"],
+    title: "99围棋14级标准",
+    desc: "对标 99 围棋 14 级实战水平！会占角拆边、主动围空打入、看穿打吃并反击，绝不白送棋子。",
+    quotes: ["我占好金角啦，来看看你打算围哪里？", "这步棋挺扎实，看我如何破你的空！", "专注棋盘，大局比小局部更重要哦！"],
     tactics: {
-      captureChance: 0.78,
-      escapeChance: 0.72,
-      randomness: 0.38,
-      feedTesujiChance: 0.25,
+      captureChance: 0.94,
+      escapeChance: 0.90,
+      randomness: 0.08,
+      feedTesujiChance: 0,
       useTesuji: true,
-      useLadder: false,
-      searchDepth: 1
+      useLadder: true,
+      searchDepth: 2,
+      searchWidth: 5,
+      territoryAwareness: 0.85
     }
   },
   {
@@ -50,17 +54,19 @@ const RANKS = [
     name: "10K 沉着小鹿",
     animal: "小鹿",
     icon: "🦌",
-    title: "森林围地家",
-    desc: "懂得占角占边、使用门吃与双打吃的稳重高手。",
-    quotes: ["金角银边，我们一步一步稳扎稳打！", "互相连起来，棋子才更有力量。", "你的棋风很沉稳呢！"],
+    title: "进阶控盘高手",
+    desc: "约 10 级实力，擅长守角挂角、侵消大模样与官子搜刮，考验稳健控盘力。",
+    quotes: ["金角银边，一步一印稳扎稳打！", "互不相让的中盘争夺开始啦。", "你的大局观越来越好了！"],
     tactics: {
-      captureChance: 0.92,
-      escapeChance: 0.88,
-      randomness: 0.18,
+      captureChance: 0.98,
+      escapeChance: 0.96,
+      randomness: 0.03,
       feedTesujiChance: 0,
       useTesuji: true,
-      useLadder: false,
-      searchDepth: 2
+      useLadder: true,
+      searchDepth: 2,
+      searchWidth: 6,
+      territoryAwareness: 1.0
     }
   },
   {
@@ -69,16 +75,18 @@ const RANKS = [
     animal: "大象",
     icon: "🐘",
     title: "破阵大将军",
-    desc: "擅长扭羊头征子、飞枷、挖断攻击和做活两只眼，力量惊人！",
-    quotes: ["大象漫步，稳如泰山！看我这一手！", "注意你的薄弱点哦！", "精彩的交锋，佩服佩服！"],
+    desc: "擅长征子、飞枷、挖断攻击、真假眼攻防与精准多步计算，力量惊人！",
+    quotes: ["大象漫步，稳如泰山！", "注意保护自己的断点哦！", "精彩的攻防转换！"],
     tactics: {
-      captureChance: 0.98,
-      escapeChance: 0.96,
-      randomness: 0.06,
+      captureChance: 1.0,
+      escapeChance: 0.98,
+      randomness: 0.0,
       feedTesujiChance: 0,
       useTesuji: true,
       useLadder: true,
-      searchDepth: 2
+      searchDepth: 3,
+      searchWidth: 6,
+      territoryAwareness: 1.15
     }
   },
   {
@@ -87,8 +95,8 @@ const RANKS = [
     animal: "熊猫师傅",
     icon: "🐼",
     title: "棋圣大宗师",
-    desc: "融会贯通 20 关全部手筋与死活绝技、精通多步算路的国宝级师傅！",
-    quotes: ["静下心来，棋盘上有大千世界。", "神之一手，妙趣横生！", "后生可畏，未来可期！"],
+    desc: "融会贯通全部手筋、死活绝技与大局控盘、精通深层算路的国宝级宗师！",
+    quotes: ["静下心来，胸怀全盘风云。", "每一步都关乎全局厚薄与胜负。", "后生可畏，未来可期！"],
     tactics: {
       captureChance: 1.0,
       escapeChance: 1.0,
@@ -96,16 +104,18 @@ const RANKS = [
       feedTesujiChance: 0,
       useTesuji: true,
       useLadder: true,
-      searchDepth: 3
+      searchDepth: 3,
+      searchWidth: 8,
+      territoryAwareness: 1.25
     }
   }
 ];
 
 class GoAI {
   constructor() {
-    this.currentRankIndex = 0; // 默认 18K 小兔
-    this.consecutiveLosses = 0; // 记录小朋友连败局数（用于自适应温柔放水）
-    this.consecutiveWins = 0;   // 记录连胜局数（用于自适应晋升提示）
+    this.currentRankIndex = 1; // 默认 14K 机智小狐（精准对标 99 围棋 14 级实战水平）
+    this.consecutiveLosses = 0; // 记录连败局数
+    this.consecutiveWins = 0;   // 记录连胜局数
   }
 
   getCurrentRank() {
@@ -118,7 +128,7 @@ class GoAI {
     }
   }
 
-  // 胜负记录与自适应升降难度
+  // 胜负记录与成长提示（保留用户自选难度，连胜可提示解锁更高挑战，不因连输擅自降档失真）
   recordGameResult(playerWon) {
     if (playerWon) {
       this.consecutiveWins++;
@@ -126,16 +136,11 @@ class GoAI {
       if (this.consecutiveWins >= 2 && this.currentRankIndex < RANKS.length - 1) {
         this.currentRankIndex++;
         this.consecutiveWins = 0;
-        return { promoted: true, newRank: this.getCurrentRank() };
+        return { promoted: true, demoted: false, newRank: this.getCurrentRank() };
       }
     } else {
       this.consecutiveLosses++;
       this.consecutiveWins = 0;
-      if (this.consecutiveLosses >= 2 && this.currentRankIndex > 0) {
-        this.currentRankIndex--;
-        this.consecutiveLosses = 0;
-        return { demoted: true, newRank: this.getCurrentRank() };
-      }
     }
     return { promoted: false, demoted: false, currentRank: this.getCurrentRank() };
   }
@@ -978,21 +983,94 @@ class GoAI {
       return 4;
     }
 
-    if (minEdge === 2 || minEdge === 3) return 18; // 三路或四路（金角银边星位）
+    if (minEdge === 2 || minEdge === 3) return 20; // 三路或四路（金角银边星位）
     if (minEdge === 1) return 9;                   // 二路
-    if (minEdge === 0) return -6;                  // 一路死亡线
-    return 13;                                     // 腹地
+    if (minEdge === 0) return -8;                  // 一路死亡线
+    return 14;                                     // 腹地
+  }
+
+  // 庄园争夺战专属：判断空角星位/小目与大模样侵消、断点价值
+  getManorStrategicBonus(engine, x, y, color, stoneCount, awareness = 1.0) {
+    const size = engine.size;
+    const opponent = color === BLACK ? WHITE : BLACK;
+    const distEdgeX = Math.min(x, size - 1 - x);
+    const distEdgeY = Math.min(y, size - 1 - y);
+    const minEdge = Math.min(distEdgeX, distEdgeY);
+    let bonus = 0;
+
+    // 检查周围 2 格内棋子分布
+    let nearFriendly = 0;
+    let nearOpp = 0;
+    let totalNear = 0;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx >= 0 && nx < size && ny >= 0 && ny < size) {
+          const c = engine.board[ny][nx];
+          if (c === color) nearFriendly++;
+          else if (c === opponent) nearOpp++;
+          if (c !== EMPTY) totalNear++;
+        }
+      }
+    }
+
+    // 1. 开局占角与空旷大场优先（前 14 手）
+    const isCornerZone = (distEdgeX === 2 || distEdgeX === 3) && (distEdgeY === 2 || distEdgeY === 3);
+    if (stoneCount < 14) {
+      if (isCornerZone && totalNear === 0) {
+        bonus += 38 * awareness; // 抢占空角星位/小目
+      } else if ((minEdge === 2 || minEdge === 3) && totalNear === 0) {
+        bonus += 26 * awareness; // 占开阔三路/四路大场
+      }
+      // 天元/中心战略要地（7/9路）
+      const mid = Math.floor(size / 2);
+      if (size <= 9 && x === mid && y === mid && totalNear <= 2) {
+        bonus += 18 * awareness;
+      }
+    }
+
+    // 2. 拆边与守角扩展（己方弱子 2 格左右外延，避免走重复拥挤棋）
+    if (minEdge === 2 || minEdge === 3) {
+      if (nearFriendly >= 1 && nearFriendly <= 2 && nearOpp === 0) {
+        bonus += 14 * awareness;
+      } else if (nearFriendly >= 4 && nearOpp === 0) {
+        bonus -= 16 * awareness; // 己方已很密集，减少重复拥挤着法
+      }
+    }
+
+    // 3. 大模样侵消与打入（对手势力较大但己方周围空虚时，在三/四路边界破空）
+    if (nearOpp >= 1 && nearOpp <= 3 && nearFriendly === 0 && (minEdge === 2 || minEdge === 3)) {
+      bonus += 22 * awareness;
+    }
+
+    // 4. 分断/保护斜角断点（提升中盘实战缠斗力）
+    let oppDiagPairs = 0;
+    let myDiagPairs = 0;
+    const diags = this.getDiagonals(size, x, y);
+    for (const d of diags) {
+      if (engine.board[d.y][d.x] === opponent) oppDiagPairs++;
+      else if (engine.board[d.y][d.x] === color) myDiagPairs++;
+    }
+    if (oppDiagPairs >= 2 && myDiagPairs >= 1) {
+      bonus += 16 * awareness; // 跨断或切分要津
+    } else if (myDiagPairs >= 2 && nearOpp >= 1) {
+      bonus += 12 * awareness; // 虎口补断护空
+    }
+
+    return bonus;
   }
 
   // 评估棋盘整体形势分（用于 Alpha-Beta 多步搜索叶子节点估值）
-  evaluateBoardState(engine, rootColor) {
+  evaluateBoardState(engine, rootColor, isCaptureMode = false) {
     const opponent = rootColor === BLACK ? WHITE : BLACK;
     let total = 0;
 
-    // 1. 提子差值（最核心实利）
+    // 1. 提子差值
     const myCaps = engine.capturedStones[opponent] || 0;
     const oppCaps = engine.capturedStones[rootColor] || 0;
-    total += (myCaps - oppCaps) * 95;
+    total += (myCaps - oppCaps) * (isCaptureMode ? 95 : 75);
 
     // 2. 棋块气数与死活健康度
     const groups = engine.getAllGroups();
@@ -1004,59 +1082,67 @@ class GoAI {
       } else if (g.libertyCount === 2) {
         total += sign * (8 * stoneCount);
       } else {
-        total += sign * (18 * stoneCount + Math.min(g.libertyCount, 6) * 5);
+        total += sign * (16 * stoneCount + Math.min(g.libertyCount, 6) * 5);
       }
+    }
+
+    // 3. 庄园争夺战专属：将实空归属与版图净差融入多步算路目标
+    if (!isCaptureMode) {
+      const est = engine.estimateTerritory();
+      const myTerr = rootColor === BLACK ? est.blackScore : est.whiteScore;
+      const oppTerr = rootColor === BLACK ? est.whiteScore : est.blackScore;
+      total += (myTerr - oppTerr) * 38;
     }
 
     return total;
   }
 
-  // 局部 Alpha-Beta 极小化极大搜索（过滤贪吃中计与近身对杀）
-  alphaBeta(engine, depth, alpha, beta, maximizingPlayer, rootColor) {
+  // 局部 Alpha-Beta 极小化极大搜索（过滤贪吃中计与近身对杀，庄园模式兼顾实空变化）
+  alphaBeta(engine, depth, alpha, beta, maximizingPlayer, rootColor, isCaptureMode = false, searchWidth = 5) {
     if (depth === 0) {
-      return this.evaluateBoardState(engine, rootColor);
+      return this.evaluateBoardState(engine, rootColor, isCaptureMode);
     }
 
     const currentColor = maximizingPlayer ? rootColor : (rootColor === BLACK ? WHITE : BLACK);
     const legal = engine.getLegalMoves(currentColor);
     if (legal.length === 0) {
-      return this.evaluateBoardState(engine, rootColor);
+      return this.evaluateBoardState(engine, rootColor, isCaptureMode);
     }
 
-    // 快速启发式排序，只展开前 5 个最具战术价值的焦点候选点，保证 < 8ms 极速响应
+    // 快速启发式排序，只展开前 searchWidth 个最具战术/战略价值的焦点候选点，保证极速响应
     const tacticalCandidates = legal
       .map(m => {
         let prio = m.captures * 80 + this.getPositionalWeight(m.x, m.y, engine.size);
         for (const n of engine.getNeighbors(m.x, m.y)) {
-          if (engine.board[n.y][n.x] !== EMPTY) prio += 20;
+          if (engine.board[n.y][n.x] !== EMPTY) prio += 18;
         }
         return { ...m, prio };
       })
       .sort((a, b) => b.prio - a.prio)
-      .slice(0, 5);
+      .slice(0, searchWidth);
 
     if (maximizingPlayer) {
       let maxEval = -Infinity;
       for (const m of tacticalCandidates) {
         const sim = this.cloneEngine(engine);
         if (!sim.play(m.x, m.y, currentColor).success) continue;
-        const ev = this.alphaBeta(sim, depth - 1, alpha, beta, false, rootColor);
+        const ev = this.alphaBeta(sim, depth - 1, alpha, beta, false, rootColor, isCaptureMode, searchWidth);
         if (ev > maxEval) maxEval = ev;
         if (ev > alpha) alpha = ev;
         if (beta <= alpha) break;
       }
-      return maxEval === -Infinity ? this.evaluateBoardState(engine, rootColor) : maxEval;
+      return maxEval === -Infinity ? this.evaluateBoardState(engine, rootColor, isCaptureMode) : maxEval;
     } else {
       let minEval = Infinity;
       for (const m of tacticalCandidates) {
         const sim = this.cloneEngine(engine);
         if (!sim.play(m.x, m.y, currentColor).success) continue;
-        const ev = this.alphaBeta(sim, depth - 1, alpha, beta, true, rootColor);
+        const ev = this.alphaBeta(sim, depth - 1, alpha, beta, true, rootColor, isCaptureMode, searchWidth);
         if (ev < minEval) minEval = ev;
         if (ev < beta) beta = ev;
         if (beta <= alpha) break;
       }
-      return minEval === Infinity ? this.evaluateBoardState(engine, rootColor) : minEval;
+      return minEval === Infinity ? this.evaluateBoardState(engine, rootColor, isCaptureMode) : minEval;
     }
   }
 
@@ -1067,6 +1153,14 @@ class GoAI {
 
     const opponent = color === BLACK ? WHITE : BLACK;
     const myEndangered = engine.getAllGroups().filter(g => g.color === color && g.libertyCount === 1);
+    const awareness = (rank.tactics && typeof rank.tactics.territoryAwareness === 'number')
+      ? rank.tactics.territoryAwareness
+      : 0.85;
+    const prevEst = !isCaptureMode ? engine.estimateTerritory() : null;
+    const prevTerrDiff = prevEst
+      ? ((color === BLACK ? prevEst.blackScore - prevEst.whiteScore : prevEst.whiteScore - prevEst.blackScore))
+      : 0;
+    const stoneCount = prevEst ? (prevEst.blackStones + prevEst.whiteStones) : 0;
     const evaluated = [];
 
     for (const move of legalMoves) {
@@ -1094,7 +1188,7 @@ class GoAI {
         coachInfo = {
           levelId: 3,
           name: '提子吃棋',
-          coachText: `白棋只剩最后 1 口气啦！用【第3关：提子】直接吃掉这 ${move.captures} 颗棋子！`
+          coachText: `对方棋子只剩最后 1 口气啦！用【第3关：提子】直接吃掉这 ${move.captures} 颗棋子！`
         };
       }
 
@@ -1112,12 +1206,12 @@ class GoAI {
           if (rank.tactics.useLadder && afterEsc && afterEsc.libertyCount === 2 && this.readLadder(simEsc, x, y, opponent, 1)) {
             score -= 120; // 被征子必死，不盲目逃跑
           } else if (afterEsc && afterEsc.libertyCount >= 2) {
-            score += 75 + savesGroup.stones.length * 35;
+            score += 78 + savesGroup.stones.length * 36;
             if (!coachInfo) {
               coachInfo = {
                 levelId: 5,
                 name: '长气逃跑',
-                coachText: `小心！你的棋子只剩 1 口气处于危险中，快用【第5关：长气逃跑】连回友军长出 ${afterEsc.libertyCount} 口气！`
+                coachText: `小心！这里棋子只剩 1 口气处于危险中，快用【第5关：长气逃跑】连回友军长出 ${afterEsc.libertyCount} 口气！`
               };
             }
           }
@@ -1168,7 +1262,7 @@ class GoAI {
           if (!coachInfo || gateHug.scoreBonus > (coachInfo.scoreBonus || 0)) coachInfo = gateHug;
         }
 
-        // 5d. 扭羊头征子（第10关，5K/1D启用；若已是1步门吃/抱吃则归为门吃/抱吃）
+        // 5d. 扭羊头征子（第10关，14K+启用；若已是1步门吃/抱吃则归为门吃/抱吃）
         if (rank.tactics.useLadder && !gateHug) {
           const ladder = this.detectLadderAttack(engine, x, y, color);
           if (ladder) {
@@ -1202,8 +1296,20 @@ class GoAI {
         // 5h. 两眼做活与破眼杀棋（第9、16、17关）
         const eyeVital = this.detectEyeVitalPoint(engine, x, y, color);
         if (eyeVital) {
-          score += eyeVital.scoreBonus;
-          if (!coachInfo || eyeVital.scoreBonus > (coachInfo.scoreBonus || 0)) coachInfo = eyeVital;
+          let allowEyeVital = true;
+          // 庄园模式下若落在己方已安全圈住的地盘中且邻近棋串气数充足(>=4气)，无需急着自填分眼损目
+          if (eyeVital.type === 'make_two_eyes' && !isCaptureMode && prevEst && prevEst.territoryMap[y][x] === color) {
+            const hasLowLibGroup = engine.getNeighbors(x, y).some(nb => {
+              if (engine.board[nb.y][nb.x] !== color) return false;
+              const grp = engine.getGroup(nb.x, nb.y);
+              return grp && grp.libertyCount <= 3;
+            });
+            if (!hasLowLibGroup) allowEyeVital = false;
+          }
+          if (allowEyeVital) {
+            score += eyeVital.scoreBonus;
+            if (!coachInfo || eyeVital.scoreBonus > (coachInfo.scoreBonus || 0)) coachInfo = eyeVital;
+          }
         }
       }
 
@@ -1235,46 +1341,71 @@ class GoAI {
         if (engine.board[n.y][n.x] === color) friendlyNeighbors++;
       }
       if (friendlyNeighbors > 0) {
-        if (rank.level >= 3 && move.captures === 0 && this.isEmptyTriangle(engine, x, y, color)) {
-          score -= 18; // 规避空三角愚形
+        if (rank.level >= 2 && move.captures === 0 && this.isEmptyTriangle(engine, x, y, color)) {
+          score -= 22; // 规避空三角愚形
         } else {
           score += friendlyNeighbors * 6;
         }
       }
 
-      // 7b. 围地大局模式（庄园争夺战）：额外提升金角银边、占领星位与拆边的全局权重
-      if (!isCaptureMode) {
-        const posWeight = this.getPositionalWeight(x, y, engine.size);
-        if (posWeight >= 16) {
-          score += 24; // 鼓励占角守角与开阔大场
+      // 7b. 庄园争夺战专属：严禁自填己方确定实空 + 开局占角/大模样侵消/断点攻防
+      let wasOwnTerritory = false;
+      if (!isCaptureMode && prevEst) {
+        wasOwnTerritory = prevEst.territoryMap[y][x] === color;
+        if (wasOwnTerritory && !savesGroup && move.captures === 0 && (!coachInfo || coachInfo.type !== 'make_two_eyes')) {
+          score -= 260; // 严厉惩罚自填安全地盘自损目数
+        } else {
+          score += this.getManorStrategicBonus(engine, x, y, color, stoneCount, awareness);
         }
       }
 
-      // 8. 轻微随机扰动
-      score += (Math.random() - 0.5) * 4;
+      // 8. 轻微随机扰动（高段位极低扰动以保持精确）
+      const jitter = rank.level >= 3 ? 1.5 : 3.5;
+      score += (Math.random() - 0.5) * jitter;
 
-      evaluated.push({ x, y, captures: move.captures, score, coachInfo });
+      evaluated.push({ x, y, captures: move.captures, score, coachInfo, wasOwnTerritory, terrDelta: 0 });
     }
 
     evaluated.sort((a, b) => b.score - a.score);
 
-    // 9. 高段位（5K 大象 / 1D 熊猫）对前 4 个最佳候选点执行多步 Alpha-Beta 算路校验
+    // 8b. 庄园争夺战专属：对高潜 Top 14 候选点精算真实围空净增量（主动关门围空 & 精准收官）
+    if (!isCaptureMode && prevEst && evaluated.length > 0) {
+      const terrPool = evaluated.slice(0, 14);
+      for (const cand of terrPool) {
+        if (cand.score < -150) continue;
+        const simT = this.cloneEngine(engine);
+        if (simT.play(cand.x, cand.y, color).success) {
+          const afterEst = simT.estimateTerritory();
+          const afterDiff = color === BLACK
+            ? (afterEst.blackScore - afterEst.whiteScore)
+            : (afterEst.whiteScore - afterEst.blackScore);
+          const terrDelta = afterDiff - prevTerrDiff;
+          cand.terrDelta = terrDelta;
+          cand.score += Math.max(-45, Math.min(130, terrDelta * 26 * awareness));
+        }
+      }
+      evaluated.sort((a, b) => b.score - a.score);
+    }
+
+    // 9. 多步 Alpha-Beta 算路校验（14K 小狐及以上开启 depth=2，5K/1D 开启 depth=3）
     if (rank.tactics.searchDepth >= 2 && evaluated.length > 1 && !isGentleMode) {
-      const baselineEval = this.evaluateBoardState(engine, color);
-      const topK = evaluated.slice(0, 4);
+      const baselineEval = this.evaluateBoardState(engine, color, isCaptureMode);
+      const verifyCount = rank.tactics.searchDepth >= 3 ? 6 : 4;
+      const topK = evaluated.slice(0, verifyCount);
       const searchDepth = rank.tactics.searchDepth - 1;
+      const searchWidth = rank.tactics.searchWidth || 5;
       for (const cand of topK) {
         if (cand.score < -100) continue;
-        // 若该点已是明确判定的高阶死活/手筋急所（如两眼做活、扭羊头、双打吃、飞枷、倒扑、点眼杀棋、金鸡独立），不被浅层气数差分压制
+        // 若该点已是明确判定的高阶死活/手筋急所，保留战术优先级
         if (cand.coachInfo && [7, 8, 9, 10, 11, 12, 13, 15, 17, 20].includes(cand.coachInfo.levelId)) {
-          cand.score += 35;
+          cand.score += 32;
           continue;
         }
         const sim = this.cloneEngine(engine);
         if (sim.play(cand.x, cand.y, color).success) {
-          const abScore = this.alphaBeta(sim, searchDepth, -Infinity, Infinity, false, color);
+          const abScore = this.alphaBeta(sim, searchDepth, -Infinity, Infinity, false, color, isCaptureMode, searchWidth);
           const delta = abScore - baselineEval;
-          cand.score += Math.max(-28, Math.min(28, delta * 0.12));
+          cand.score += Math.max(-36, Math.min(36, delta * 0.14));
         }
       }
       evaluated.sort((a, b) => b.score - a.score);
@@ -1283,7 +1414,7 @@ class GoAI {
     return evaluated;
   }
 
-  // 18K 小兔 / 14K 小狐专属：“教学喂招”选点器（主动给小朋友创造双打吃、门吃、抱吃或提子靶子）
+  // 18K 小兔专属：“教学喂招”选点器（主动给小朋友创造双打吃、门吃、抱吃或提子靶子）
   findPedagogicalFeedMove(engine, color, safeMoves) {
     const playerColor = color === BLACK ? WHITE : BLACK;
     const feedCandidates = [];
@@ -1324,28 +1455,33 @@ class GoAI {
       return null; // 无合法落子，Pass
     }
 
-    const isGentleMode = this.consecutiveLosses >= 1; // 孩子刚输过一局，AI温柔一点
+    // 仅 18K 启蒙档或 3 连败以上轻微放宽，确保 14K~1D 实战训练强度稳定
+    const isGentleMode = (this.currentRankIndex === 0 && this.consecutiveLosses >= 1) || this.consecutiveLosses >= 3;
     const captureMoves = legalMoves.filter(m => m.captures > 0);
 
-    // 围地数子模式下：如果玩家刚刚选择虚手（Pass），且盘面已无提子机会，AI 随之 Pass 终局结算
-    if (!isCaptureMode && engine.lastMove && engine.lastMove.pass) {
-      if (captureMoves.length === 0) {
+    // 围地数子模式下：如果玩家刚刚选择虚手（Pass），且盘面已无提子机会且无正收益官子，AI 随之 Pass 终局结算
+    if (!isCaptureMode && engine.lastMove && engine.lastMove.pass && captureMoves.length === 0) {
+      const quickCheck = this.evaluateAllCandidates(engine, color, rank, isCaptureMode, isGentleMode);
+      if (quickCheck.length === 0 || (quickCheck[0].score < 12 && quickCheck[0].terrDelta <= 0)) {
         return null;
       }
     }
 
-    // 1. 低段位随机失误与“教学喂招”分支（18K 小兔 / 14K 小狐）
-    const effectiveRandomness = isGentleMode ? Math.min(0.85, rank.tactics.randomness + 0.2) : rank.tactics.randomness;
-    if (Math.random() < effectiveRandomness) {
+    // 1. 低段位随机失误与“教学喂招”分支（主要针对 18K，14K 仅极少随机探索）
+    const effectiveRandomness = (this.currentRankIndex === 0 && isGentleMode)
+      ? Math.min(0.75, rank.tactics.randomness + 0.15)
+      : rank.tactics.randomness;
+    if (effectiveRandomness > 0 && Math.random() < effectiveRandomness) {
+      const prevEst = !isCaptureMode ? engine.estimateTerritory() : null;
       const safeMoves = legalMoves.filter(m => {
         if (this.classifyEyePoint(engine, m.x, m.y, color) === 'real_eye') return false;
+        if (prevEst && prevEst.territoryMap[m.y][m.x] === color && m.captures === 0) return false;
         const sim = this.cloneEngine(engine);
         if (!sim.play(m.x, m.y, color).success) return false;
         const grp = sim.getGroup(m.x, m.y);
         return grp && grp.libertyCount > 1;
       });
 
-      // 尝试触发“教学喂招”：故意走出能让小朋友练习门吃/抱吃/双打吃的棋形
       if (safeMoves.length > 0 && Math.random() < (rank.tactics.feedTesujiChance || 0)) {
         const feedMove = this.findPedagogicalFeedMove(engine, color, safeMoves);
         if (feedMove) return feedMove;
@@ -1356,24 +1492,25 @@ class GoAI {
       }
     }
 
-    // 2. 全盘战术与启发式评估
+    // 2. 全盘战术与战略评估
     const evaluated = this.evaluateAllCandidates(engine, color, rank, isCaptureMode, isGentleMode);
     if (evaluated.length === 0) return null;
 
-    // 根据段位提子概率与逃跑概率微调候选
     const best = evaluated[0];
 
-    // 如果最佳步是提子，但低段位未通过 captureChance 检定，则退选次优非提子安全步
+    // 如果最佳步是提子，低段位（18K）按 captureChance 检定，14K+ 基本必提
     if (best.captures > 0) {
-      const takeChance = isGentleMode ? rank.tactics.captureChance * 0.65 : rank.tactics.captureChance;
+      const takeChance = (this.currentRankIndex === 0 && isGentleMode)
+        ? rank.tactics.captureChance * 0.7
+        : rank.tactics.captureChance;
       if (Math.random() > takeChance) {
         const nonCapture = evaluated.find(e => e.captures === 0 && e.score > -50);
         if (nonCapture) return nonCapture;
       }
     }
 
-    // 围地模式下若最高分都是严重负分（全盘仅剩自填真眼或双活公气），AI 主动虚手 Pass
-    if (!isCaptureMode && best.score < -120) {
+    // 围地模式下若全盘仅剩自填己空、真眼或双活公气等负分着法，AI 主动虚手 Pass
+    if (!isCaptureMode && best.score < -45 && best.captures === 0 && best.terrDelta <= 0) {
       return null;
     }
 
@@ -1381,98 +1518,245 @@ class GoAI {
   }
 
   // ============================================================================
-  // 六、 局后“一分钟萌宠复盘”纯本地分析器
+  // 七、 局后“全盘深度复盘报告与棋理讲解”纯本地分析器
   // ============================================================================
-  analyzeMatchReview(moveLog, isCaptureMode = true) {
+  analyzeMatchReview(moveLog, isCaptureMode = false) {
+    const emptySummary = {
+      totalMoves: 0,
+      finalDiff: 0,
+      highlightCount: 0,
+      mistakeCount: 0,
+      openingGrade: '暂无数据',
+      middleGrade: '暂无数据',
+      endgameGrade: '暂无数据',
+      overallComment: '本局手数较少，先多下几手再来复盘哦！',
+      coachingTips: ['先抢金角银边，把棋子连成稳固的庄园，再来逐步扩张吧！']
+    };
+
     if (!Array.isArray(moveLog) || moveLog.length === 0) {
-      return { bestMove: null, worstMove: null };
+      return {
+        bestMove: null,
+        worstMove: null,
+        turningPoint: null,
+        highlights: [],
+        mistakes: [],
+        turningPoints: [],
+        territoryTrend: [],
+        summary: emptySummary
+      };
     }
 
-    let bestMove = null;
-    let bestScore = -Infinity;
-    let worstMove = null;
-    let maxLoss = 35; // 至少亏损 35 分以上才标为“可惜失误”
+    const boardSize = moveLog[0].boardBefore.length;
+    const simEngine = new GoEngine(boardSize);
+    const afterEngine = new GoEngine(boardSize);
 
-    const simEngine = new GoEngine(moveLog[0].boardBefore.length);
-    const afterEngine = new GoEngine(moveLog[0].boardBefore.length);
-
-    for (let i = 0; i < moveLog.length; i++) {
-      const item = moveLog[i];
-      if (item.color !== BLACK || item.isPass) continue;
-
-      simEngine.loadBoard(item.boardBefore, BLACK);
-      const candidates = this.evaluateAllCandidates(simEngine, BLACK, RANKS[4], isCaptureMode, false);
-      if (!candidates || candidates.length === 0) continue;
-
-      const top = candidates[0];
-      const actual = candidates.find(c => c.x === item.x && c.y === item.y);
-      if (!actual) continue;
-
-      afterEngine.loadBoard(item.boardBefore, BLACK);
-      const playRes = afterEngine.play(item.x, item.y, BLACK);
-      const tesuji = playRes.success
-        ? this.analyzePlayerMove(simEngine, afterEngine, item.x, item.y, BLACK, playRes.captures)
-        : null;
-
-      const highlightBonus = tesuji ? 120 : 0;
-      const effectiveBestScore = actual.score + highlightBonus + (item.captures || 0) * 30;
-      if (effectiveBestScore > bestScore) {
-        bestScore = effectiveBestScore;
-        bestMove = {
-          logIndex: i,
-          moveNum: item.moveNum,
-          x: item.x,
-          y: item.y,
-          tacticName: tesuji ? tesuji.name : (actual.captures > 0 ? `果断提吃 ${actual.captures} 子` : '稳健好棋'),
-          comment: tesuji
-            ? `第 ${item.moveNum} 手打出漂亮手筋【${tesuji.name}】，太有大将风范啦！`
-            : `第 ${item.moveNum} 手落子非常精准，是整盘棋最亮眼的一步妙手！`
-        };
-      }
-
-      const loss = top.score - actual.score;
-      if (loss > maxLoss && (top.x !== item.x || top.y !== item.y)) {
-        maxLoss = loss;
-        worstMove = {
-          logIndex: i,
-          moveNum: item.moveNum,
-          x: item.x,
-          y: item.y,
-          betterX: top.x,
-          betterY: top.y,
-          loss: Math.round(loss),
-          comment: `第 ${item.moveNum} 手可以下在金色光圈 (${top.x + 1}列·${top.y + 1}行) 哦，那里收益更高！`
-        };
-      }
-    }
-
-    // 庄园争夺战专属：计算“局势转折点”与每手领地差值走势
-    let turningPoint = null;
-    let maxSwing = 2; // 至少引起 3 目以上局势波动才标为转折点
-    const territoryTrend = [];
+    const highlights = [];
+    const mistakes = [];
+    const mistakeStats = { ownTerr: 0, tactics: 0, bigPoint: 0, slow: 0 };
+    const phaseLosses = { opening: [], middle: [], endgame: [] };
     let prevDiff = 0;
+
     for (let i = 0; i < moveLog.length; i++) {
       const item = moveLog[i];
-      const diff = typeof item.territoryDiff === 'number' ? item.territoryDiff : prevDiff;
+      const curDiff = typeof item.territoryDiff === 'number' ? item.territoryDiff : prevDiff;
+      const terrGain = curDiff - prevDiff;
+
+      if (item.color === BLACK && !item.isPass) {
+        simEngine.loadBoard(item.boardBefore, BLACK);
+        const candidates = this.evaluateAllCandidates(simEngine, BLACK, RANKS[4], isCaptureMode, false);
+        if (candidates && candidates.length > 0) {
+          const top = candidates[0];
+          const actual = candidates.find(c => c.x === item.x && c.y === item.y);
+          if (actual) {
+            afterEngine.loadBoard(item.boardBefore, BLACK);
+            const playRes = afterEngine.play(item.x, item.y, BLACK);
+            const tesuji = playRes.success
+              ? this.analyzePlayerMove(simEngine, afterEngine, item.x, item.y, BLACK, playRes.captures)
+              : null;
+
+            const loss = Math.max(0, top.score - actual.score);
+            const progressRatio = i / Math.max(1, moveLog.length - 1);
+            if (progressRatio < 0.33) phaseLosses.opening.push(loss);
+            else if (progressRatio < 0.72) phaseLosses.middle.push(loss);
+            else phaseLosses.endgame.push(loss);
+
+            // 1. 判定妙招 / 亮点好棋
+            const isBigExpand = !isCaptureMode && terrGain >= 4 && !actual.wasOwnTerritory;
+            const isTopMatchMove = actual.score >= top.score - 12 && (actual.captures > 0 || actual.score >= 70);
+            if (tesuji || isBigExpand || isTopMatchMove) {
+              const coordStr = `${item.x + 1}列·${item.y + 1}行`;
+              let category = '精准好棋';
+              let gainLabel = '选点极佳';
+              let explanation = `第 ${item.moveNum} 手落在 (${coordStr})，兼顾气数安全与全盘方向，是非常扎实的一手好棋。`;
+              let lessonId = null;
+
+              if (tesuji) {
+                category = `手筋·${tesuji.name}`;
+                gainLabel = tesuji.name;
+                lessonId = tesuji.levelId || null;
+                explanation = `第 ${item.moveNum} 手下在 (${coordStr})，成功打出课堂手筋【${tesuji.name}】！这种局部敏锐嗅觉能瞬间扭转局部攻防。`;
+              } else if (isBigExpand) {
+                category = '大场扩地';
+                gainLabel = `+${Math.round(terrGain)}目`;
+                explanation = `第 ${item.moveNum} 手落在 (${coordStr})，一口气让黑棋庄园净增约 ${Math.round(terrGain)} 目！把零散势力连成了实实在在的地盘。`;
+              } else if (actual.captures > 0) {
+                category = '果断提吃';
+                gainLabel = `提${actual.captures}子`;
+                explanation = `第 ${item.moveNum} 手在 (${coordStr}) 抓住战机果断提吃 ${actual.captures} 颗白棋，厚实又增目！`;
+              }
+
+              const rankScore = (tesuji ? 140 : 0) + (isBigExpand ? terrGain * 14 : 0) + actual.score + (item.captures || 0) * 28;
+              highlights.push({
+                logIndex: i,
+                moveNum: item.moveNum,
+                x: item.x,
+                y: item.y,
+                category,
+                gainLabel,
+                tacticName: gainLabel,
+                title: `第 ${item.moveNum} 手 · ${category}`,
+                explanation,
+                comment: explanation,
+                lessonId,
+                rankScore
+              });
+            }
+
+            // 2. 判定关键失误 / 疑问手
+            if (loss >= 35 && (top.x !== item.x || top.y !== item.y)) {
+              const actualCoord = `${item.x + 1}列·${item.y + 1}行`;
+              const betterCoord = `${top.x + 1}列·${top.y + 1}行`;
+              let mistakeType = '缓手/效率低';
+              let lessonId = top.coachInfo && top.coachInfo.levelId ? top.coachInfo.levelId : null;
+              let explanation = `第 ${item.moveNum} 手下在 (${actualCoord}) 略显局促，推荐改在金色光圈 (${betterCoord})，能把棋子往开阔方向发挥更大价值。`;
+
+              if (actual.wasOwnTerritory) {
+                mistakeType = '自损目数';
+                mistakeStats.ownTerr++;
+                explanation = `第 ${item.moveNum} 手落在 (${actualCoord}) 时，这片地方已经是你的安全庄园啦！往自己地里填子会白白少 1 目，建议去抢金色光圈 (${betterCoord}) 扩张或收官！`;
+              } else if (top.coachInfo && [3, 4, 5].includes(top.coachInfo.levelId)) {
+                mistakeType = '忽视紧急攻防';
+                mistakeStats.tactics++;
+                explanation = `第 ${item.moveNum} 手 (${actualCoord}) 错过了局部关键一手！当时金色光圈 (${betterCoord}) 可以【${top.coachInfo.name}】，先处理 1 口气的危险棋子永远比闲棋重要。`;
+              } else if (top.coachInfo && top.coachInfo.levelId >= 7) {
+                mistakeType = `错失${top.coachInfo.name}`;
+                mistakeStats.tactics++;
+                explanation = `第 ${item.moveNum} 手 (${actualCoord}) 没能抓住局部妙手，如果改在金色光圈 (${betterCoord})，就能使出【第${top.coachInfo.levelId}关：${top.coachInfo.name}】一举得利！`;
+              } else if (!isCaptureMode && loss >= 55) {
+                mistakeType = '错失大场';
+                mistakeStats.bigPoint++;
+                explanation = `第 ${item.moveNum} 手下在 (${actualCoord}) 偏重小局部了，此时全盘价值最高的是金色光圈 (${betterCoord})，抢占边角大场或阻挡白棋扩地能多赚不少目！`;
+              } else {
+                mistakeStats.slow++;
+              }
+
+              mistakes.push({
+                logIndex: i,
+                moveNum: item.moveNum,
+                x: item.x,
+                y: item.y,
+                betterX: top.x,
+                betterY: top.y,
+                loss: Math.round(loss),
+                mistakeType,
+                title: `第 ${item.moveNum} 手 · ${mistakeType}`,
+                explanation,
+                comment: explanation,
+                lessonId
+              });
+            }
+          }
+        }
+      }
+      prevDiff = curDiff;
+    }
+
+    // 排序并截取最具代表性的前 5 条妙招与前 5 条失误
+    highlights.sort((a, b) => b.rankScore - a.rankScore);
+    const topHighlights = highlights.slice(0, 5);
+
+    mistakes.sort((a, b) => b.loss - a.loss);
+    const topMistakes = mistakes.slice(0, 5);
+
+    // 3. 庄园争夺战局势走势与关键转折点（最多 3 个）
+    const territoryTrend = [];
+    const turningPoints = [];
+    let prevT = 0;
+    for (let i = 0; i < moveLog.length; i++) {
+      const item = moveLog[i];
+      const diff = typeof item.territoryDiff === 'number' ? item.territoryDiff : prevT;
       territoryTrend.push({ moveNum: item.moveNum, color: item.color, diff });
-      const swing = Math.abs(diff - prevDiff);
-      if (swing > maxSwing && !item.isPass && typeof item.x === 'number') {
-        maxSwing = swing;
-        const favored = diff >= prevDiff ? '黑棋庄园大涨' : '白棋趁机扳回';
-        turningPoint = {
+      const swing = Math.abs(diff - prevT);
+      if (swing >= 3 && !item.isPass && typeof item.x === 'number') {
+        const favored = diff >= prevT ? '黑棋庄园大涨' : '白棋趁机扩张';
+        const explanation = `第 ${item.moveNum} 手落子 (${item.x + 1}列·${item.y + 1}行) 引发局势大波动，让${favored}约 ${Math.round(swing)} 目！`;
+        turningPoints.push({
           logIndex: i,
           moveNum: item.moveNum,
           x: item.x,
           y: item.y,
           diff,
           swing: Math.round(swing),
-          comment: `第 ${item.moveNum} 手是全盘局势转折点！这一步让${favored}约 ${Math.round(swing)} 目！`
-        };
+          title: `第 ${item.moveNum} 手 · 波动 ${Math.round(swing)} 目`,
+          explanation,
+          comment: explanation
+        });
       }
-      prevDiff = diff;
+      prevT = diff;
+    }
+    turningPoints.sort((a, b) => b.swing - a.swing);
+    const topTurningPoints = turningPoints.slice(0, 3);
+
+    // 4. 三阶段评级与熊猫师傅综合指导建议
+    const gradeFromLosses = (arr) => {
+      if (!arr || arr.length === 0) return '稳健';
+      const avg = arr.reduce((s, v) => s + v, 0) / arr.length;
+      if (avg < 18) return '🌟 优秀';
+      if (avg < 36) return '👍 良好';
+      return '💪 待加强';
+    };
+
+    const finalDiff = territoryTrend.length > 0 ? territoryTrend[territoryTrend.length - 1].diff : 0;
+    const coachingTips = [];
+    if (mistakeStats.ownTerr > 0) {
+      coachingTips.push(`发现 ${mistakeStats.ownTerr} 次在己方安全地盘内落子，收官时先看清边界，不要往已经围好的家里填子哦！`);
+    }
+    if (mistakeStats.tactics > 0) {
+      coachingTips.push(`局部有 ${mistakeStats.tactics} 处错过了打吃救棋或手筋良机，每次落子前先花 2 秒扫一眼双方有没有 1~2 口气的棋串。`);
+    }
+    if (mistakeStats.bigPoint > 0) {
+      coachingTips.push(`本局有 ${mistakeStats.bigPoint} 步可以抢更大边角或破对方空，养成“先看全盘哪里最大，再下局部”的好习惯！`);
+    }
+    if (coachingTips.length === 0) {
+      coachingTips.push(topHighlights.length > 0
+        ? '你这局攻守很有章法！下一步可以试着在庄园争夺战挑战更高段位萌宠或切换到 13 路盘实战。'
+        : '整体走棋很稳健！试着在前几手多抢占空角星位，用拆二连接把庄园面积扩大！');
     }
 
-    return { bestMove, worstMove, turningPoint, territoryTrend };
+    const overallComment = mistakes.length === 0
+      ? `非常精彩的一局！整盘打出 ${highlights.length} 步亮点着法且没有明显失误，大局控制力越来越稳了！`
+      : `本局共走出 ${highlights.length} 步妙招，同时有 ${mistakes.length} 处值得复盘改进的疑问手，点击下方清单逐一看看为什么吧！`;
+
+    return {
+      bestMove: topHighlights[0] || null,
+      worstMove: topMistakes[0] || null,
+      turningPoint: topTurningPoints[0] || null,
+      highlights: topHighlights,
+      mistakes: topMistakes,
+      turningPoints: topTurningPoints,
+      territoryTrend,
+      summary: {
+        totalMoves: moveLog.length,
+        finalDiff,
+        highlightCount: highlights.length,
+        mistakeCount: mistakes.length,
+        openingGrade: gradeFromLosses(phaseLosses.opening),
+        middleGrade: gradeFromLosses(phaseLosses.middle),
+        endgameGrade: gradeFromLosses(phaseLosses.endgame),
+        overallComment,
+        coachingTips: coachingTips.slice(0, 2)
+      }
+    };
   }
 
   // 🔭 大场望远镜：同时探测全盘价值最高的 2~3 个战略热区（用于训练横向比较全盘价值）

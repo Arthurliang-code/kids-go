@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const turnBanner = document.getElementById('turnBanner');
   const turnBannerStone = document.getElementById('turnBannerStone');
   const turnBannerText = document.getElementById('turnBannerText');
+  const matchHudStrip = document.getElementById('matchHudStrip');
 
   // 对弈状态与控制
   const petAvatar = document.getElementById('petAvatar');
@@ -34,7 +35,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnRestart = document.getElementById('btnRestart');
   const btnUndo = document.getElementById('btnUndo');
   const btnPass = document.getElementById('btnPass');
-  const btnHint = document.getElementById('btnHint');
+  const selectOpponentRank = document.getElementById('selectOpponentRank');
+  const btnToggleMatchSettings = document.getElementById('btnToggleMatchSettings');
+  const matchSettingsDrawer = document.getElementById('matchSettingsDrawer');
   const toggleLiberties = document.getElementById('toggleLiberties');
   const toggleRadar = document.getElementById('toggleRadar');
   const toggleSound = document.getElementById('toggleSound');
@@ -65,13 +68,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnTelescope = document.getElementById('btnTelescope');
   const telescopeUsesText = document.getElementById('telescopeUsesText');
   const matchWeaponsBar = document.getElementById('matchWeaponsBar');
-  const reviewTrendBar = document.getElementById('reviewTrendBar');
-  const btnReviewTurning = document.getElementById('btnReviewTurning');
+  const reviewSummaryCard = document.getElementById('reviewSummaryCard');
+  const reviewChartBox = document.getElementById('reviewChartBox');
+  const btnTabMistakes = document.getElementById('btnTabMistakes');
+  const btnTabHighlights = document.getElementById('btnTabHighlights');
+  const btnTabTurning = document.getElementById('btnTabTurning');
+  const reviewMistakeCount = document.getElementById('reviewMistakeCount');
+  const reviewHighlightCount = document.getElementById('reviewHighlightCount');
+  const reviewTurningCount = document.getElementById('reviewTurningCount');
+  const reviewItemsList = document.getElementById('reviewItemsList');
   const reviewControls = document.getElementById('reviewControls');
   const btnReviewPrev = document.getElementById('btnReviewPrev');
   const btnReviewNext = document.getElementById('btnReviewNext');
-  const btnReviewBest = document.getElementById('btnReviewBest');
-  const btnReviewMistake = document.getElementById('btnReviewMistake');
   const btnExitReview = document.getElementById('btnExitReview');
   const btnModalSecondary = document.getElementById('btnModalSecondary');
   const petCard = document.getElementById('petCard');
@@ -171,6 +179,39 @@ document.addEventListener('DOMContentLoaded', () => {
   let telescopeUsesLeft = 2;    // 每局大场望远镜可用次数
   let expandRingCoord = null;   // 🏰 筑城金印扩地光环坐标
   let minTerritoryDiff = 0;     // 记录对局中最大落后差值（用于判定逆风翻盘勋章）
+  let activeReviewTab = 'mistakes'; // 'mistakes' | 'highlights' | 'turning'
+  let isMatchSettingsOpen = false;  // 对弈侧边栏低频设置抽屉开关
+
+  // 同步 body 模式类名（用于 iPad 一屏锁死防误滑与棋盘视觉 C 位最大化）
+  function syncBodyModeClasses() {
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('match-mode-active', currentMode === 'match');
+      document.body.classList.toggle('review-mode-active', currentMode === 'match' && isReviewMode);
+      document.body.classList.toggle('match-settings-open', currentMode === 'match' && isMatchSettingsOpen);
+    }
+    if (matchSettingsDrawer) {
+      matchSettingsDrawer.classList.toggle('open', isMatchSettingsOpen);
+    }
+    if (btnToggleMatchSettings) {
+      btnToggleMatchSettings.classList.toggle('open', isMatchSettingsOpen);
+    }
+  }
+
+  // 读取并应用记忆的对手难度（默认 index 1 = 14K 机智小狐，约 99 围棋 14 级）
+  try {
+    const savedRank = localStorage.getItem('kids_go_rank_idx');
+    const parsedRank = savedRank !== null ? parseInt(savedRank, 10) : 1;
+    if (!Number.isNaN(parsedRank) && parsedRank >= 0 && parsedRank < RANKS.length) {
+      ai.setRankIndex(parsedRank);
+    } else {
+      ai.setRankIndex(1);
+    }
+  } catch (_) {
+    ai.setRankIndex(1);
+  }
+  if (selectOpponentRank) {
+    selectOpponentRank.value = String(ai.currentRankIndex);
+  }
 
   // 更新地盘势力雷达缓存
   function updateCachedInfluence() {
@@ -753,6 +794,16 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.stroke();
         if (typeof reviewHighlight.betterX === 'number') {
           const ptGood = gridToPixel(reviewHighlight.betterX, reviewHighlight.betterY);
+          // 柔和金色虚线指引：从失误手指向推荐最佳选点
+          ctx.beginPath();
+          ctx.setLineDash([6, 5]);
+          ctx.moveTo(ptBad.px, ptBad.py);
+          ctx.lineTo(ptGood.px, ptGood.py);
+          ctx.strokeStyle = 'rgba(255, 165, 2, 0.85)';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
           ctx.beginPath();
           ctx.arc(ptGood.px, ptGood.py, stoneRadius * 0.92, 0, Math.PI * 2);
           ctx.strokeStyle = '#ffa502';
@@ -1222,6 +1273,15 @@ document.addEventListener('DOMContentLoaded', () => {
     hoverGridCoord = null;
     drawBoard();
   });
+
+  // 双层触控防滑：在 iOS Safari / iPad 触摸棋盘及木框时阻止默认滚动与弹性回弹
+  if (boardWrapper && typeof boardWrapper.addEventListener === 'function') {
+    const preventBoardTouchScroll = (e) => {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    };
+    boardWrapper.addEventListener('touchstart', preventBoardTouchScroll, { passive: false });
+    boardWrapper.addEventListener('touchmove', preventBoardTouchScroll, { passive: false });
+  }
 
   // ====== 5. 业务落子与闯关判定 ======
   function executePlayerAction(gx, gy) {
@@ -1760,43 +1820,20 @@ document.addEventListener('DOMContentLoaded', () => {
       y: gy,
       captures: res.captures.length,
       territoryDiff: curDiff,
+      diffGain,
       boardBefore: prevEngine.board.map(r => [...r]),
       boardAfter: engine.board.map(r => [...r]),
       capturedAfter: { ...engine.capturedStones }
     });
 
-    lastMoveWasPlayerTesuji = false;
-    const playerTesuji = ai.analyzePlayerMove(prevEngine, engine, gx, gy, playColor, res.captures);
-
-    if (playerTesuji && !usedTesujiInMatch.has(playerTesuji.name)) {
-      usedTesujiInMatch.add(playerTesuji.name);
-      lastMoveWasPlayerTesuji = true;
-      if (res.captures.length > 0) {
-        SoundEffects.playCapture();
-      } else {
-        SoundEffects.playSuccess();
-      }
-      // 静默胶囊展示：仅在气泡中呈现手筋徽章与一键复习胶囊，不播放长语音打断对弈沉浸思考
-      renderSpeechWithLessonLink(playerTesuji.praiseText, playerTesuji.levelId, playerTesuji.name, true);
-    } else if (!isCaptureGameMode && diffGain >= 4) {
-      SoundEffects.playSuccess();
-      if (isWeaponUnlocked('golden_seal')) {
-        expandRingCoord = { gx, gy };
-      }
-      petSpeech.textContent = `🏰 妙手扩地！你的庄园一口气净增 ${diffGain} 目，太有大局观啦！`;
-    } else if (res.captures.length > 0) {
+    // 对弈过程绝对静默沉浸：不展示妙招/好棋/扩地喝彩提示，全部留待局后全盘复盘总结讲解
+    if (res.captures.length > 0) {
       SoundEffects.playCapture();
-      petSpeech.textContent = `哇塞！你吃掉了我的 ${res.captures.length} 颗棋子，太厉害了！`;
     } else {
       SoundEffects.playStone();
-      // 检查对手是否被打吃
       const oppStonesInAtari = engine.getAllGroups().filter(g => g.color === WHITE && g.libertyCount === 1);
       if (oppStonesInAtari.length > 0) {
         SoundEffects.playAtari();
-        petSpeech.textContent = "呀！我的棋子被打吃啦，好紧张！";
-      } else {
-        const quotes = ai.getCurrentRank().quotes;
-        petSpeech.textContent = quotes[Math.floor(Math.random() * quotes.length)];
       }
     }
 
@@ -1816,7 +1853,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       aiMove();
-    }, lastMoveWasPlayerTesuji ? 950 : 600);
+    }, 520);
   }
 
   // AI 智能走子
@@ -1842,7 +1879,7 @@ document.addEventListener('DOMContentLoaded', () => {
         boardAfter: engine.board.map(r => [...r]),
         capturedAfter: { ...engine.capturedStones }
       });
-      petSpeech.textContent = "小萌宠没有好下的地方，选择虚手（Pass）啦！";
+      if (turnBannerText) turnBannerText.textContent = "对手停一手 (Pass)，轮到你落子";
       isAITurn = false;
       drawBoard();
       checkGameEnd();
@@ -1866,44 +1903,14 @@ document.addEventListener('DOMContentLoaded', () => {
         boardAfter: engine.board.map(r => [...r]),
         capturedAfter: { ...engine.capturedStones }
       });
+      // 对弈中保持静默专注：仅播放清脆落子/提子/打吃音效，不弹妙招/绝技提示
       if (res.captures.length > 0) {
         SoundEffects.playCapture();
-        if (best.coachInfo && best.coachInfo.levelId >= 7) {
-          renderSpeechWithLessonLink(
-            `嘻嘻！我用【第${best.coachInfo.levelId}关：${best.coachInfo.name}】吃掉了你 ${res.captures.length} 颗棋子哦~`,
-            best.coachInfo.levelId,
-            best.coachInfo.name,
-            false
-          );
-        } else {
-          petSpeech.textContent = `嘻嘻！我吃掉了你 ${res.captures.length} 颗棋子哦~`;
-        }
       } else {
         SoundEffects.playStone();
-        // 检查玩家棋子是否被打吃
         const playerInAtari = engine.getAllGroups().filter(g => g.color === BLACK && g.libertyCount === 1);
         if (playerInAtari.length > 0) {
           SoundEffects.playAtari();
-          if (best.coachInfo && best.coachInfo.levelId >= 7) {
-            renderSpeechWithLessonLink(
-              `小心哦！我使出了【第${best.coachInfo.levelId}关：${best.coachInfo.name}】，你的小黑棋危险啦！`,
-              best.coachInfo.levelId,
-              best.coachInfo.name,
-              false
-            );
-          } else {
-            petSpeech.textContent = "小心哦！你的小黑棋被打吃了，快看看能不能逃！";
-          }
-          if (VoiceNarrator.isEnabled()) {
-            VoiceNarrator.speakMatchEvent('match_ai_atari', "小心哦！你的小黑棋被打吃了，快看看能不能逃！");
-          }
-        } else if (best.coachInfo && [9, 12, 13, 16, 17, 20].includes(best.coachInfo.levelId)) {
-          renderSpeechWithLessonLink(
-            `看招！我使出了课堂绝技【第${best.coachInfo.levelId}关：${best.coachInfo.name}】哦！`,
-            best.coachInfo.levelId,
-            best.coachInfo.name,
-            false
-          );
         }
       }
     }
@@ -1932,8 +1939,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return true;
       }
     } else {
-      // 庄园争夺战（点目模式）：局数手数上限检测（7路28手 / 9路36手 / 13路60手）
-      const maxMoves = engine.size === 7 ? 28 : (engine.size === 9 ? 36 : 60);
+      // 庄园争夺战（点目模式）：提供更充裕的中盘与官子争夺空间（7路32手 / 9路56手 / 13路110手 / 19路200手）
+      const maxMoves = engine.size === 7 ? 32 : (engine.size === 9 ? 56 : (engine.size === 13 ? 110 : 200));
       if (engine.history.length >= maxMoves) {
         const est = engine.estimateTerritory();
         const playerWon = est.blackScore > est.whiteScore;
@@ -1986,9 +1993,11 @@ document.addEventListener('DOMContentLoaded', () => {
           desc: `连胜晋级！你成功晋升到了【${result.newRank.name}】！\n解锁了新对手【${result.newRank.animal}】！${extraNotice}`,
           actionText: "挑战新对手",
           onAction: () => {
+            if (selectOpponentRank) selectOpponentRank.value = String(ai.currentRankIndex);
+            try { localStorage.setItem('kids_go_rank_idx', String(ai.currentRankIndex)); } catch (_) {}
             initMatchView();
           },
-          secondaryText: matchMoveLog.length >= 2 ? "🔍 熊猫带我复盘" : null,
+          secondaryText: matchMoveLog.length >= 2 ? "📋 查看全盘复盘报告与讲解" : null,
           onSecondary: () => startMatchReview()
         });
       } else {
@@ -1998,21 +2007,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         showVictoryModal({
           title: "🏆 对局大获全胜！",
-          desc: `太棒啦！${reason}${extraNotice}\n继续保持连胜，就能晋级更高段位哦！`,
+          desc: `太棒啦！${reason}${extraNotice}\n全盘妙招与可改进点已生成复盘报告，点击下方即可查看讲解！`,
           actionText: "再来一局",
           onAction: () => {
             resetMatch();
           },
-          secondaryText: matchMoveLog.length >= 2 ? "🔍 熊猫带我复盘" : null,
+          secondaryText: matchMoveLog.length >= 2 ? "📋 查看全盘复盘报告与讲解" : null,
           onSecondary: () => startMatchReview()
         });
       }
     } else {
       SoundEffects.playGentleError();
-      let hintText = "差一点点就赢啦！吸取教训，稳扎稳打再来一次！";
-      if (result.demoted) {
-        hintText = "对手微调了难度，多加练习，下一局一定行！";
-      }
+      const hintText = "差一点点就赢啦！点击下方复盘报告，看看有哪些妙招和可以改进的地方吧！";
       if (VoiceNarrator.isEnabled()) {
         VoiceNarrator.speakMatchEvent('match_lose', hintText);
       }
@@ -2023,7 +2029,7 @@ document.addEventListener('DOMContentLoaded', () => {
         onAction: () => {
           resetMatch();
         },
-        secondaryText: matchMoveLog.length >= 2 ? "🔍 熊猫带我复盘" : null,
+        secondaryText: matchMoveLog.length >= 2 ? "📋 查看全盘复盘报告与讲解" : null,
         onSecondary: () => startMatchReview()
       });
     }
@@ -2039,9 +2045,10 @@ document.addEventListener('DOMContentLoaded', () => {
     updateManorScale();
   }
 
-  // 对弈回合指示：高亮当前行棋方阵营卡 + 棋盘上方大横幅
+  // 对弈回合指示：高亮当前行棋方阵营卡 + 棋盘上方紧凑 HUD 条
   function updateTurnIndicator() {
     const inMatch = currentMode === 'match';
+    if (matchHudStrip) matchHudStrip.style.display = inMatch ? 'flex' : 'none';
     if (turnBanner) turnBanner.style.display = inMatch ? 'flex' : 'none';
     if (!inMatch) {
       if (manorScaleBar) manorScaleBar.style.display = 'none';
@@ -2063,7 +2070,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (turnBannerText) {
       turnBannerText.textContent = playerTurn
         ? '👉 轮到你啦！请下黑棋'
-        : `${rank.icon} ${rank.animal}正在思考，下白棋…`;
+        : `${rank.icon} ${rank.animal}思考中…`;
     }
   }
 
@@ -2773,7 +2780,135 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 局后“一分钟萌宠复盘”核心控制器
+  // 渲染局后复盘 SVG 局势走势迷你折线图
+  function renderReviewChart() {
+    if (!reviewChartBox) return;
+    const trend = reviewData && Array.isArray(reviewData.territoryTrend) ? reviewData.territoryTrend : [];
+    if (trend.length < 2) {
+      reviewChartBox.style.display = 'none';
+      return;
+    }
+    reviewChartBox.style.display = 'block';
+    const maxAbs = Math.max(8, ...trend.map(t => Math.abs(t.diff || 0)));
+    const w = 260;
+    const h = 56;
+    const midY = h / 2;
+    const n = trend.length;
+    const pts = trend.map((t, idx) => {
+      const px = (idx / Math.max(1, n - 1)) * (w - 16) + 8;
+      const py = midY - ((t.diff || 0) / maxAbs) * (h * 0.4);
+      return { px, py, moveNum: t.moveNum, diff: t.diff || 0 };
+    });
+    const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.px.toFixed(1)},${p.py.toFixed(1)}`).join(' ');
+    const lastPt = pts[pts.length - 1];
+    const diffStr = lastPt.diff >= 0 ? `黑+${lastPt.diff}目` : `白+${Math.abs(lastPt.diff)}目`;
+
+    const markerDots = [];
+    (reviewData.highlights || []).forEach(hl => {
+      const p = pts[hl.moveNum - 1];
+      if (p) markerDots.push(`<circle cx="${p.px.toFixed(1)}" cy="${p.py.toFixed(1)}" r="3.2" fill="#2ed573" stroke="#fff" stroke-width="1"/>`);
+    });
+    (reviewData.mistakes || []).forEach(ms => {
+      const p = pts[ms.moveNum - 1];
+      if (p) markerDots.push(`<circle cx="${p.px.toFixed(1)}" cy="${p.py.toFixed(1)}" r="3.4" fill="#ff4757" stroke="#fff" stroke-width="1"/>`);
+    });
+    const curPt = reviewCursor > 0 ? pts[Math.min(reviewCursor - 1, pts.length - 1)] : pts[0];
+
+    reviewChartBox.innerHTML = `
+      <div class="review-chart-title">
+        <span>📈 全盘局势走势（绿高黑优 / 橙低白优）</span>
+        <span>终局 ${diffStr}</span>
+      </div>
+      <svg viewBox="0 0 ${w} ${h}" width="100%" height="56" style="display:block; background:#fafcff; border-radius:8px;">
+        <line x1="6" y1="${midY}" x2="${w - 6}" y2="${midY}" stroke="#dfe6e9" stroke-dasharray="3,3" stroke-width="1"/>
+        <path d="${pathD}" fill="none" stroke="#0984e3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        ${markerDots.join('')}
+        ${curPt ? `<circle cx="${curPt.px.toFixed(1)}" cy="${curPt.py.toFixed(1)}" r="4.5" fill="#ffa502" stroke="#2d3436" stroke-width="1.5"/>` : ''}
+      </svg>
+    `;
+  }
+
+  // 渲染复盘分类清单（失误 / 妙招 / 转折）
+  function renderReviewItemsList(selectedMoveNum = null) {
+    if (!reviewItemsList || !reviewData) return;
+    const mistakes = reviewData.mistakes || [];
+    const highlights = reviewData.highlights || [];
+    const turning = reviewData.turningPoints || [];
+
+    if (reviewMistakeCount) reviewMistakeCount.textContent = String(mistakes.length);
+    if (reviewHighlightCount) reviewHighlightCount.textContent = String(highlights.length);
+    if (reviewTurningCount) reviewTurningCount.textContent = String(turning.length);
+
+    if (btnTabMistakes) btnTabMistakes.classList.toggle('active', activeReviewTab === 'mistakes');
+    if (btnTabHighlights) btnTabHighlights.classList.toggle('active', activeReviewTab === 'highlights');
+    if (btnTabTurning) btnTabTurning.classList.toggle('active', activeReviewTab === 'turning');
+
+    let list = mistakes;
+    let badgeClass = 'mistake';
+    if (activeReviewTab === 'highlights') {
+      list = highlights;
+      badgeClass = 'highlight';
+    } else if (activeReviewTab === 'turning') {
+      list = turning;
+      badgeClass = 'turning';
+    }
+
+    reviewItemsList.innerHTML = '';
+    if (list.length === 0) {
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'review-item-preview';
+      emptyEl.style.padding = '10px';
+      emptyEl.style.textAlign = 'center';
+      emptyEl.textContent = activeReviewTab === 'mistakes'
+        ? '🎉 太棒啦！整局没有发现明显大失误！'
+        : (activeReviewTab === 'highlights' ? '本局暂无特别标注的亮点，多试试手筋和大场哦！' : '本局双方局势平稳过渡，没有剧烈逆转。');
+      reviewItemsList.appendChild(emptyEl);
+      return;
+    }
+
+    list.forEach(item => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `review-item-card${selectedMoveNum === item.moveNum ? ' active' : ''}`;
+      const tagText = badgeClass === 'mistake'
+        ? `亏 ~${item.loss}分`
+        : (badgeClass === 'highlight' ? (item.gainLabel || '好棋') : `±${item.swing}目`);
+      btn.innerHTML = `
+        <div class="review-item-head">
+          <span>${item.title}</span>
+          <span class="review-badge-tag ${badgeClass}">${tagText}</span>
+        </div>
+        <div class="review-item-preview">${item.explanation}</div>
+      `;
+      btn.onclick = () => {
+        SoundEffects.playClick();
+        renderReviewStep(item.moveNum);
+      };
+      reviewItemsList.appendChild(btn);
+    });
+  }
+
+  function renderReviewReportSummary() {
+    if (!reviewSummaryCard || !reviewData || !reviewData.summary) return;
+    const s = reviewData.summary;
+    const diffLabel = s.finalDiff >= 0 ? `黑领先 ${s.finalDiff} 目` : `白领先 ${Math.abs(s.finalDiff)} 目`;
+    const tipsHtml = (s.coachingTips || []).map(t => `<div>💡 ${t}</div>`).join('');
+    reviewSummaryCard.innerHTML = `
+      <div class="review-summary-head">
+        <span>📋 全盘复盘总结 (${s.totalMoves}手)</span>
+        <span>${isCaptureGameMode ? '吃子模式' : diffLabel}</span>
+      </div>
+      <div>${s.overallComment}</div>
+      <div class="review-phases-row">
+        <div class="review-phase-pill">布局：${s.openingGrade}</div>
+        <div class="review-phase-pill">中盘：${s.middleGrade}</div>
+        <div class="review-phase-pill">收官：${s.endgameGrade}</div>
+      </div>
+      <div class="review-tips-list">${tipsHtml}</div>
+    `;
+  }
+
+  // 局后“全盘深度复盘总结与互动精讲”单步跳转控制器
   function renderReviewStep(stepIdx) {
     if (!isReviewMode || matchMoveLog.length === 0) return;
     reviewCursor = Math.max(0, Math.min(stepIdx, matchMoveLog.length));
@@ -2781,26 +2916,39 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (reviewCursor === 0) {
       engine.reset(matchMoveLog[0].boardBefore.length);
-      petSpeech.textContent = `🔍 复盘第 0 手（开局前）—— 共 ${matchMoveLog.length} 手，点击【⏭️ 下一手】或直达妙手/失误吧！`;
+      petSpeech.textContent = `🔍 复盘第 0 手（开局前）—— 共 ${matchMoveLog.length} 手，点击右侧【失误/妙招/转折】清单或【⏭️ 下一手】查看逐手精讲！`;
     } else {
       const entry = matchMoveLog[reviewCursor - 1];
       engine.loadBoard(entry.boardAfter, entry.color === BLACK ? WHITE : BLACK);
       engine.capturedStones = { ...(entry.capturedAfter || { 1: 0, 2: 0 }) };
-      if (reviewData && reviewData.bestMove && reviewData.bestMove.moveNum === entry.moveNum) {
-        reviewHighlight = { type: 'best', x: entry.x, y: entry.y };
-        petSpeech.textContent = `🌟 ${reviewData.bestMove.comment}`;
-      } else if (reviewData && reviewData.worstMove && reviewData.worstMove.moveNum === entry.moveNum) {
+
+      const hl = reviewData && (reviewData.highlights || []).find(h => h.moveNum === entry.moveNum);
+      const ms = reviewData && (reviewData.mistakes || []).find(m => m.moveNum === entry.moveNum);
+      const tp = reviewData && (reviewData.turningPoints || []).find(t => t.moveNum === entry.moveNum);
+
+      if (ms) {
         reviewHighlight = {
           type: 'mistake',
           x: entry.x,
           y: entry.y,
-          betterX: reviewData.worstMove.betterX,
-          betterY: reviewData.worstMove.betterY
+          betterX: ms.betterX,
+          betterY: ms.betterY
         };
-        petSpeech.textContent = `💦 ${reviewData.worstMove.comment}`;
-      } else if (reviewData && reviewData.turningPoint && reviewData.turningPoint.moveNum === entry.moveNum) {
+        if (ms.lessonId) {
+          renderSpeechWithLessonLink(`💦 【${ms.mistakeType}】${ms.explanation}`, ms.lessonId, `第${ms.lessonId}关技巧`, false);
+        } else {
+          petSpeech.textContent = `💦 【${ms.mistakeType}】${ms.explanation}`;
+        }
+      } else if (hl) {
+        reviewHighlight = { type: 'best', x: entry.x, y: entry.y };
+        if (hl.lessonId) {
+          renderSpeechWithLessonLink(`🌟 【${hl.category}】${hl.explanation}`, hl.lessonId, hl.gainLabel, true);
+        } else {
+          petSpeech.textContent = `🌟 【${hl.category}】${hl.explanation}`;
+        }
+      } else if (tp) {
         reviewHighlight = { type: 'turning', x: entry.x, y: entry.y };
-        petSpeech.textContent = `🌊 ${reviewData.turningPoint.comment}`;
+        petSpeech.textContent = `🌊 【局势转折】${tp.explanation}`;
       } else {
         const who = entry.color === BLACK ? '⚫ 黑棋' : '⚪ 白棋';
         petSpeech.textContent = entry.isPass
@@ -2808,6 +2956,9 @@ document.addEventListener('DOMContentLoaded', () => {
           : `🔍 复盘第 ${entry.moveNum}/${matchMoveLog.length} 手：${who} 落在 (${entry.x + 1}列·${entry.y + 1}行)`;
       }
     }
+
+    renderReviewChart();
+    renderReviewItemsList(reviewCursor);
     updateCachedInfluence();
     updateScoreDisplay();
     drawBoard();
@@ -2823,29 +2974,27 @@ document.addEventListener('DOMContentLoaded', () => {
     awardSpecialBadge('小小复盘家');
     if (matchControls) matchControls.style.display = 'none';
     if (reviewControls) reviewControls.style.display = 'flex';
+    syncBodyModeClasses();
+    resizeCanvas();
 
-    const showTurning = !isCaptureGameMode && isWeaponUnlocked('time_mirror') && reviewData && reviewData.turningPoint;
-    if (btnReviewTurning) btnReviewTurning.style.display = showTurning ? 'flex' : 'none';
-    if (reviewTrendBar) {
-      if (!isCaptureGameMode && reviewData && Array.isArray(reviewData.territoryTrend) && reviewData.territoryTrend.length > 0) {
-        const lastDiff = reviewData.territoryTrend[reviewData.territoryTrend.length - 1].diff;
-        const tpText = reviewData.turningPoint ? ` | 🌊 转折点：第${reviewData.turningPoint.moveNum}手` : '';
-        reviewTrendBar.textContent = `📊 局势复盘：共 ${matchMoveLog.length} 手 · 终局差值 ${lastDiff >= 0 ? `+${lastDiff}` : lastDiff} 目${tpText}`;
-        reviewTrendBar.style.display = 'block';
-      } else {
-        reviewTrendBar.style.display = 'none';
-      }
-    }
+    if (petAvatar) petAvatar.textContent = '🐼';
+    if (petName) petName.textContent = '熊猫复盘导师';
+    if (petRank) petRank.textContent = '全盘精讲';
 
-    const firstJump = reviewData.bestMove
-      ? reviewData.bestMove.moveNum
-      : (reviewData.worstMove ? reviewData.worstMove.moveNum : matchMoveLog.length);
+    // 默认优先展示【💦 失误清单】以便孩子重点改错；无失误时展示【🌟 妙招清单】
+    activeReviewTab = (reviewData.mistakes && reviewData.mistakes.length > 0) ? 'mistakes' : 'highlights';
+    renderReviewReportSummary();
+
+    const firstJump = (reviewData.mistakes && reviewData.mistakes[0])
+      ? reviewData.mistakes[0].moveNum
+      : ((reviewData.highlights && reviewData.highlights[0]) ? reviewData.highlights[0].moveNum : matchMoveLog.length);
     renderReviewStep(firstJump);
+
     if (VoiceNarrator.isEnabled()) {
-      if (reviewData.bestMove) {
-        VoiceNarrator.speakReview('review_best', reviewData.bestMove.comment, true);
-      } else if (reviewData.worstMove) {
+      if (reviewData.worstMove) {
         VoiceNarrator.speakReview('review_mistake', reviewData.worstMove.comment, true);
+      } else if (reviewData.bestMove) {
+        VoiceNarrator.speakReview('review_best', reviewData.bestMove.comment, true);
       } else {
         VoiceNarrator.speakReview('review_no_mistake', "这一局你下得非常稳健，几乎没有明显失误哦！", true);
       }
@@ -2859,6 +3008,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (reviewControls) reviewControls.style.display = 'none';
     if (currentMode === 'match' && matchControls) {
       matchControls.style.display = 'flex';
+      syncBodyModeClasses();
       resetMatch();
     }
   }
@@ -2878,6 +3028,7 @@ document.addEventListener('DOMContentLoaded', () => {
     minTerritoryDiff = 0;
     if (reviewControls) reviewControls.style.display = 'none';
     if (currentMode === 'match' && matchControls) matchControls.style.display = 'flex';
+    syncBodyModeClasses();
     if (!isCaptureGameMode && isWeaponUnlocked('radar')) {
       isRadarEnabled = true;
       if (toggleRadar) toggleRadar.checked = true;
@@ -2885,6 +3036,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnModeTerritory) btnModeTerritory.classList.toggle('active', !isCaptureGameMode);
     if (btnModeCapture) btnModeCapture.classList.toggle('active', isCaptureGameMode);
     if (captureTargetRow) captureTargetRow.style.display = isCaptureGameMode ? 'flex' : 'none';
+    if (selectOpponentRank) selectOpponentRank.value = String(ai.currentRankIndex);
     renderMatchWeaponsBar();
     usedTesujiInMatch.clear(); // 清空手筋去重记录
     const size = parseInt(selectBoardSize.value, 10);
@@ -2895,8 +3047,8 @@ document.addEventListener('DOMContentLoaded', () => {
     updatePetCard();
     const r = ai.getCurrentRank();
     petSpeech.textContent = isCaptureGameMode
-      ? `新对局开始！你执 ⚫黑棋 先下，我（${r.animal}）执 ⚪白棋，率先吃满 ${targetCaptures} 子获胜，加油哦！`
-      : `🏰 庄园争夺战开始！你执 ⚫黑棋 先下，终局比拼谁圈的庄园大！加油哦！`;
+      ? `新对局开始！你执 ⚫黑棋 先下，我（${r.animal}）执 ⚪白棋，率先吃满 ${targetCaptures} 子获胜！`
+      : `🏰 庄园争夺战开始（对手：${r.name}）！你执 ⚫黑棋 先下，专注思考全盘吧！`;
     resizeCanvas();
   }
 
@@ -2906,6 +3058,8 @@ document.addEventListener('DOMContentLoaded', () => {
     clearFollowUpTimers();
     hidePuzzleAnswer();
     currentMode = 'match';
+    isMatchSettingsOpen = false;
+    syncBodyModeClasses();
     if (petCard) petCard.classList.remove('mode-teach');
     if (academyStepPills) academyStepPills.style.display = 'none';
     if (btnStartPractice) btnStartPractice.style.display = 'none';
@@ -2933,12 +3087,15 @@ document.addEventListener('DOMContentLoaded', () => {
     matchControls.style.display = 'none';
     if (reviewControls) reviewControls.style.display = 'none';
     isReviewMode = false;
+    isMatchSettingsOpen = false;
     reviewHighlight = null;
     currentMode = 'academy';
+    syncBodyModeClasses();
     petAvatar.textContent = '🐼';
     petName.textContent = '熊猫师傅';
     petRank.textContent = '启蒙导师';
     loadPuzzle(currentPuzzleIndex);
+    resizeCanvas();
   };
 
   tabMatch.onclick = () => {
@@ -2978,7 +3135,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (answerRevealBox) answerRevealBox.style.display = 'none';
     if (reviewControls) reviewControls.style.display = 'none';
     isReviewMode = false;
+    isMatchSettingsOpen = false;
     reviewHighlight = null;
+    currentMode = 'badges';
+    syncBodyModeClasses();
     renderBadges();
   };
 
@@ -2996,7 +3156,6 @@ document.addEventListener('DOMContentLoaded', () => {
       updateCachedInfluence();
       drawBoard();
       updateScoreDisplay();
-      petSpeech.textContent = "好的，时光倒流！重新走一步吧~";
     }
   };
 
@@ -3013,10 +3172,21 @@ document.addEventListener('DOMContentLoaded', () => {
     SoundEffects.playClick();
     clearAITimer();
     clearHint();
+    const prevBoard = engine.board.map(r => [...r]);
     engine.pass();
+    const passEst = engine.estimateTerritory();
+    matchMoveLog.push({
+      moveNum: matchMoveLog.length + 1,
+      color: BLACK,
+      isPass: true,
+      territoryDiff: passEst.blackScore - passEst.whiteScore,
+      boardBefore: prevBoard,
+      boardAfter: engine.board.map(r => [...r]),
+      capturedAfter: { ...engine.capturedStones }
+    });
     updateCachedInfluence();
-    petSpeech.textContent = "黑棋选择虚手（停一手），轮到萌宠啦！";
     drawBoard();
+    updateScoreDisplay();
     if (!checkGameEnd()) {
       isAITurn = true;
       aiTimer = setTimeout(() => {
@@ -3026,31 +3196,31 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
         aiMove();
-      }, 600);
+      }, 520);
     }
   };
 
-  // 熊猫导师锦囊妙计 (Hint) —— 结合 40 关教学棋理讲解为什么下这里
-  btnHint.onclick = () => {
-    SoundEffects.playClick();
-    const legal = engine.getLegalMoves(BLACK);
-    if (legal.length > 0) {
-      const hint = ai.getCoachingHint(engine, BLACK, isCaptureGameMode);
-      if (hint) {
-        clearHint();
-        hintCoord = { gx: hint.x, gy: hint.y };
-        drawBoard();
-        renderSpeechWithLessonLink(hint.coachText, hint.levelId, hint.tacticName, false);
-        if (VoiceNarrator.isEnabled()) {
-          VoiceNarrator.speakHint(hint.coachText);
-        }
-        hintTimer = setTimeout(() => {
-          clearHint();
-          drawBoard();
-        }, 5000);
+  // 对手难度切换（默认 14K 小狐，可一键切到 18K/14K/10K/5K/1D）
+  if (selectOpponentRank) {
+    selectOpponentRank.onchange = (e) => {
+      SoundEffects.playClick();
+      const idx = parseInt(e.target.value, 10);
+      if (!Number.isNaN(idx) && idx >= 0 && idx < RANKS.length) {
+        ai.setRankIndex(idx);
+        try { localStorage.setItem('kids_go_rank_idx', String(idx)); } catch (_) {}
+        resetMatch();
       }
-    }
-  };
+    };
+  }
+
+  // 折叠/展开对局设置抽屉（模式、棋盘规格、辅助开关）
+  if (btnToggleMatchSettings) {
+    btnToggleMatchSettings.onclick = () => {
+      SoundEffects.playClick();
+      isMatchSettingsOpen = !isMatchSettingsOpen;
+      syncBodyModeClasses();
+    };
+  }
 
   // 气数开关
   toggleLiberties.onchange = (e) => {
@@ -3110,11 +3280,15 @@ document.addEventListener('DOMContentLoaded', () => {
     btnTelescope.onclick = () => {
       SoundEffects.playClick();
       if (!isWeaponUnlocked('telescope')) {
-        petSpeech.textContent = "🔒 法宝【🔭 大场望远镜】尚未解锁！集齐25枚勋章或通关31~40关任意5关即可解锁！";
+        const msg = "🔒 集齐25枚勋章或31~40关过5关解锁【🔭 大场望远镜】";
+        if (turnBannerText) turnBannerText.textContent = msg;
+        petSpeech.textContent = msg;
         return;
       }
       if (telescopeUsesLeft <= 0) {
-        petSpeech.textContent = "🔭 本局【大场望远镜】次数已用完啦，自己动脑筋比较全盘价值吧！";
+        const msg = "🔭 本局望远镜次数已用完，自己判断全盘吧！";
+        if (turnBannerText) turnBannerText.textContent = msg;
+        petSpeech.textContent = msg;
         return;
       }
       const spots = ai.getStrategicHotspots(engine, BLACK, 3);
@@ -3124,10 +3298,8 @@ document.addEventListener('DOMContentLoaded', () => {
         drawBoard();
         renderMatchWeaponsBar();
         const names = spots.map((s, idx) => `${idx + 1}.(${s.x + 1}列·${s.y + 1}行)[${s.tag}]`).join('、');
+        if (turnBannerText) turnBannerText.textContent = `🔭 已标出全盘最值钱 3 处！`;
         petSpeech.textContent = `🔭 大场望远镜已锁定全盘最值钱 3 处战略热区：${names}，快比较一下下哪里最赚！`;
-        if (VoiceNarrator.isEnabled()) {
-          VoiceNarrator.speakMatchEvent('telescope_use', petSpeech.textContent, true);
-        }
       }
     };
   }
@@ -3212,15 +3384,27 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  if (btnReviewTurning) {
-    btnReviewTurning.onclick = () => {
+  if (btnTabMistakes) {
+    btnTabMistakes.onclick = () => {
       SoundEffects.playClick();
-      if (reviewData && reviewData.turningPoint) {
-        renderReviewStep(reviewData.turningPoint.moveNum);
-        if (VoiceNarrator.isEnabled()) {
-          VoiceNarrator.speakReview('review_turning', reviewData.turningPoint.comment, true);
-        }
-      }
+      activeReviewTab = 'mistakes';
+      renderReviewItemsList(reviewCursor);
+    };
+  }
+
+  if (btnTabHighlights) {
+    btnTabHighlights.onclick = () => {
+      SoundEffects.playClick();
+      activeReviewTab = 'highlights';
+      renderReviewItemsList(reviewCursor);
+    };
+  }
+
+  if (btnTabTurning) {
+    btnTabTurning.onclick = () => {
+      SoundEffects.playClick();
+      activeReviewTab = 'turning';
+      renderReviewItemsList(reviewCursor);
     };
   }
 
@@ -3249,37 +3433,6 @@ document.addEventListener('DOMContentLoaded', () => {
     btnReviewNext.onclick = () => {
       SoundEffects.playClick();
       renderReviewStep(reviewCursor + 1);
-    };
-  }
-
-  if (btnReviewBest) {
-    btnReviewBest.onclick = () => {
-      SoundEffects.playClick();
-      if (reviewData && reviewData.bestMove) {
-        renderReviewStep(reviewData.bestMove.moveNum);
-        if (VoiceNarrator.isEnabled()) {
-          VoiceNarrator.speakReview('review_best', reviewData.bestMove.comment, true);
-        }
-      } else {
-        petSpeech.textContent = "这局还没下出明显妙手，多试试用学到的手筋哦！";
-      }
-    };
-  }
-
-  if (btnReviewMistake) {
-    btnReviewMistake.onclick = () => {
-      SoundEffects.playClick();
-      if (reviewData && reviewData.worstMove) {
-        renderReviewStep(reviewData.worstMove.moveNum);
-        if (VoiceNarrator.isEnabled()) {
-          VoiceNarrator.speakReview('review_mistake', reviewData.worstMove.comment, true);
-        }
-      } else {
-        petSpeech.textContent = "太稳啦！这局没有发现明显大失误哦！";
-        if (VoiceNarrator.isEnabled()) {
-          VoiceNarrator.speakReview('review_no_mistake', petSpeech.textContent, true);
-        }
-      }
     };
   }
 

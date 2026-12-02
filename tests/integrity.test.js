@@ -148,6 +148,101 @@ RANKS.forEach((rk, rIdx) => {
 
 console.log('✅ AI 对弈引擎全部段位模拟测试通过！');
 
+console.log('\n[TEST 2c] v1.8.0 庄园争夺战 AI (14K 对标99围棋14级) 与全盘复盘报告测试...');
+const freshAI = new GoAI();
+if (freshAI.currentRankIndex !== 1) {
+  throw new Error(`预期默认对手索引为 1 (14K 机智小狐)，实际为 ${freshAI.currentRankIndex}`);
+}
+
+// 验证 14K vs 18K 9路庄园争夺战 6 局模拟：无非法走子、单步耗时可控、14K 不自填己方实空且总体压制 18K
+let wins14k = 0;
+let maxStepMs = 0;
+for (let g = 0; g < 6; g++) {
+  const mEng = new GoEngine(9);
+  const simLog = [];
+  for (let ply = 0; ply < 40; ply++) {
+    const color = ply % 2 === 0 ? BLACK : WHITE;
+    // 偶数局 14K 执黑、奇数局 14K 执白，消除先后手偏差
+    const is14KTurn = (g % 2 === 0) ? (color === BLACK) : (color === WHITE);
+    freshAI.setRankIndex(is14KTurn ? 1 : 0);
+
+    const prevBoard = mEng.board.map(r => [...r]);
+    const prevEst = mEng.estimateTerritory();
+    const t0 = Date.now();
+    const mv = freshAI.getBestMove(mEng, color, false);
+    const dt = Date.now() - t0;
+    if (dt > maxStepMs) maxStepMs = dt;
+
+    if (!mv) {
+      mEng.pass();
+      simLog.push({
+        moveNum: simLog.length + 1,
+        color,
+        isPass: true,
+        territoryDiff: mEng.estimateTerritory().blackScore - mEng.estimateTerritory().whiteScore,
+        boardBefore: prevBoard,
+        boardAfter: mEng.board.map(r => [...r]),
+        capturedAfter: { ...mEng.capturedStones }
+      });
+      continue;
+    }
+
+    // 确认 14K 不在己方确定实空内无谓自填（非提子、非2气以下危棋周围）
+    if (is14KTurn && mv.captures === 0 && prevEst.territoryMap[mv.y][mv.x] === color) {
+      const hasDangerNeighbor = mEng.getNeighbors(mv.x, mv.y).some(nb => {
+        if (mEng.board[nb.y][nb.x] !== color) return false;
+        const grp = mEng.getGroup(nb.x, nb.y);
+        return grp && grp.libertyCount <= 1;
+      });
+      if (!hasDangerNeighbor) {
+        throw new Error(`14K 庄园AI 在己方确定实空 (${mv.x},${mv.y}) 无意义自填！`);
+      }
+    }
+
+    const r = mEng.play(mv.x, mv.y, color);
+    if (!r.success) {
+      throw new Error(`庄园AI走出非法着法 (${mv.x},${mv.y}): ${r.reason}`);
+    }
+    const afterEst = mEng.estimateTerritory();
+    simLog.push({
+      moveNum: simLog.length + 1,
+      color,
+      x: mv.x,
+      y: mv.y,
+      captures: r.captures.length,
+      territoryDiff: afterEst.blackScore - afterEst.whiteScore,
+      boardBefore: prevBoard,
+      boardAfter: mEng.board.map(r => [...r]),
+      capturedAfter: { ...mEng.capturedStones }
+    });
+  }
+
+  const endEst = mEng.estimateTerritory();
+  const won14K = (g % 2 === 0) ? (endEst.blackScore > endEst.whiteScore) : (endEst.whiteScore > endEst.blackScore);
+  if (won14K) wins14k++;
+
+  if (g === 0) {
+    const rev = freshAI.analyzeMatchReview(simLog, false);
+    if (!rev || !Array.isArray(rev.highlights) || !Array.isArray(rev.mistakes) || !Array.isArray(rev.territoryTrend) || !rev.summary) {
+      throw new Error('analyzeMatchReview 返回结构不完整！');
+    }
+    if (!Array.isArray(rev.summary.coachingTips) || rev.summary.coachingTips.length === 0) {
+      throw new Error('analyzeMatchReview 缺少 coachingTips 指导建议！');
+    }
+    rev.mistakes.forEach(ms => {
+      if (typeof ms.betterX !== 'number' || typeof ms.betterY !== 'number' || !ms.explanation) {
+        throw new Error('复盘失误条目缺少 betterX/betterY 或 explanation！');
+      }
+    });
+    console.log(`  - 全盘复盘引擎测试通过：生成 ${rev.highlights.length} 妙招 / ${rev.mistakes.length} 失误 / ${rev.turningPoints.length} 转折`);
+  }
+}
+
+if (wins14k < 4) {
+  throw new Error(`14K 庄园争夺战对阵 18K 胜场不足 (${wins14k}/6)，未达到压制要求！`);
+}
+console.log(`✅ 14K vs 18K 庄园争夺战模拟 ${wins14k}/6 胜出，最慢单步耗时 ${maxStepMs}ms！`);
+
 console.log('\n[TEST 2b] GoAI 战术引擎手筋识别器准确率检定 (AGENTS.md 规范 3)...');
 const tesujiTests = [
   { name: '双打吃', levelId: 11, check: (eng, x, y, c) => !!ai.detectDoubleAtari(eng, x, y, c) },

@@ -173,21 +173,22 @@
           </div>
         </div>
 
-        <!-- 对弈回合大横幅（紧贴棋盘上方，一眼看清轮到谁下） -->
-        <div class="turn-banner" id="turnBanner" style="display: none;">
-          <span class="stone-pill turn-stone black" id="turnBannerStone"></span>
-          <span id="turnBannerText">轮到你下黑棋啦！</span>
-        </div>
-
-        <!-- ⚖️ 庄园领地天平（仅在庄园争夺战显示，实时感知局势领先/落后） -->
-        <div class="manor-scale-bar" id="manorScaleBar" style="display: none;">
-          <div class="manor-scale-labels">
-            <span class="manor-label-black" id="manorLabelBlack">⚫ 黑棋庄园 0目</span>
-            <span class="manor-label-diff" id="manorLabelDiff">⚖️ 势均力敌</span>
-            <span class="manor-label-white" id="manorLabelWhite">⚪ 白棋庄园 0目</span>
+        <!-- 对弈顶部紧凑战况HUD条（单行合体回合提示与庄园领地天平，释放最大空间给棋盘） -->
+        <div class="match-hud-strip" id="matchHudStrip" style="display: none;">
+          <div class="turn-banner" id="turnBanner">
+            <span class="stone-pill turn-stone black" id="turnBannerStone"></span>
+            <span id="turnBannerText">轮到你下黑棋啦！</span>
           </div>
-          <div class="manor-scale-track">
-            <div class="manor-scale-fill-black" id="manorScaleFillBlack" style="width: 50%;"></div>
+          <!-- ⚖️ 庄园领地天平（仅在庄园争夺战显示，实时感知局势领先/落后） -->
+          <div class="manor-scale-bar" id="manorScaleBar">
+            <div class="manor-scale-labels">
+              <span class="manor-label-black" id="manorLabelBlack">⚫ 黑棋 0目</span>
+              <span class="manor-label-diff" id="manorLabelDiff">⚖️ 势均力敌</span>
+              <span class="manor-label-white" id="manorLabelWhite">⚪ 白棋 0目</span>
+            </div>
+            <div class="manor-scale-track">
+              <div class="manor-scale-fill-black" id="manorScaleFillBlack" style="width: 50%;"></div>
+            </div>
           </div>
         </div>
 
@@ -220,7 +221,7 @@
             <span class="stone-pill big white"></span>
             <div class="side-info">
               <div class="side-header">
-                <span class="side-name" id="opponentSideName">🐱 萌宠</span>
+                <span class="side-name" id="opponentSideName">🦊 小狐狸</span>
                 <span class="side-tag white-tag">执白</span>
               </div>
               <div class="side-caps">提子 <b id="whiteScore">0</b></div>
@@ -246,66 +247,97 @@
           </div>
         </div>
 
-        <!-- 对战专用控制按钮 -->
+        <!-- 对战专用控制按钮（高频操作露明，低频设置收纳进可折叠抽屉，取消对局中支招以保证独立思考） -->
         <div id="matchControls" style="display: none; flex-direction: column; gap: 10px;">
-          <!-- 显性分离双对战模式切换卡：默认【🥇 庄园争夺战】培养全局控盘 -->
-          <div class="match-mode-switcher" id="matchModeSwitcher">
-            <button class="match-mode-card active" id="btnModeTerritory">
-              <span class="mode-card-title">🥇 庄园争夺战</span>
-              <span class="mode-card-sub">比地盘控大局 (推荐)</span>
-            </button>
-            <button class="match-mode-card" id="btnModeCapture">
-              <span class="mode-card-title">⚔️ 吃子大战</span>
-              <span class="mode-card-sub">入门吃满5子赢</span>
-            </button>
+          <!-- 对手段位一键切换（默认 14K 小狐，精准对标 99 围棋 14 级） -->
+          <div class="rank-selector-row">
+            <span class="rank-selector-label">🎯 对手难度</span>
+            <select id="selectOpponentRank" class="rank-select-input" title="选择AI对手水平">
+              <option value="0">🐰 18K 萌新小兔 (启蒙入门)</option>
+              <option value="1" selected>🦊 14K 机智小狐 (约99围棋14级)</option>
+              <option value="2">🦌 10K 沉着小鹿 (进阶控盘)</option>
+              <option value="3">🐘 5K 威武大象 (高阶破阵)</option>
+              <option value="4">🐼 1D 神算熊猫 (宗师挑战)</option>
+            </select>
           </div>
 
-          <div class="action-buttons">
+          <!-- 2×2 核心高频操作按钮（位于右手/底部最顺手位置） -->
+          <div class="action-buttons match-primary-actions">
             <button class="btn-fun btn-primary" id="btnUndo">
               <span>↩️</span> 悔棋一步
+            </button>
+            <button class="btn-fun btn-secondary" id="btnPass">
+              <span>✋</span> 停一手
             </button>
             <button class="btn-fun btn-accent" id="btnRestart">
               <span>🔄</span> 重新开局
             </button>
-            <button class="btn-fun btn-secondary" id="btnPass">
-              <span>✋</span> 停一手(Pass)
-            </button>
-            <button class="btn-fun btn-green" id="btnHint">
-              <span>💡</span> 熊猫支招
+            <button class="btn-fun btn-settings" id="btnToggleMatchSettings">
+              <span>⚙️</span> 对局设置
             </button>
           </div>
 
           <!-- 🔭 庄园争夺战专属主动武器：【大场望远镜】 -->
           <button class="btn-fun btn-telescope" id="btnTelescope" style="width: 100%;">
-            <span>🔭</span> 大场望远镜 · 找最值钱 3 处 (<span id="telescopeUsesText">2/2</span>)
+            <span>🔭</span> 大场望远镜 · 找大场 3 处 (<span id="telescopeUsesText">2/2</span>)
           </button>
 
-          <!-- 🎒 已装备法宝速览条 -->
-          <div class="match-weapons-bar" id="matchWeaponsBar"></div>
+          <!-- 可折叠低频设置抽屉：默认收起，保证iPad一屏清爽不滚动 -->
+          <div class="match-settings-drawer" id="matchSettingsDrawer">
+            <!-- 双对战模式切换卡：默认【🥇 庄园争夺战】 -->
+            <div class="match-mode-switcher" id="matchModeSwitcher">
+              <button class="match-mode-card active" id="btnModeTerritory">
+                <span class="mode-card-title">🥇 庄园争夺战</span>
+                <span class="mode-card-sub">比地盘控大局 (推荐)</span>
+              </button>
+              <button class="match-mode-card" id="btnModeCapture">
+                <span class="mode-card-title">⚔️ 吃子大战</span>
+                <span class="mode-card-sub">入门吃满5子赢</span>
+              </button>
+            </div>
 
-          <!-- 对局设置选项 -->
-          <div class="toggle-row">
-            <span>棋盘规格</span>
-            <select id="selectBoardSize" style="padding: 6px 10px; border-radius: 8px; border: 1px solid #ddd; font-weight: 700; background: #fff;">
-              <option value="9" selected>9路盘 (快速入门)</option>
-              <option value="13">13路盘 (中盘实战)</option>
-              <option value="19">19路盘 (标准大盘)</option>
-            </select>
-          </div>
+            <!-- 🎒 已装备法宝速览条 -->
+            <div class="match-weapons-bar" id="matchWeaponsBar"></div>
 
-          <div class="toggle-row" id="captureTargetRow" style="display: none;">
-            <span>吃子目标</span>
-            <select id="selectGameMode" style="padding: 6px 10px; border-radius: 8px; border: 1px solid #ddd; font-weight: 700; background: #fff;">
-              <option value="territory" selected>🏰 庄园争夺战 (比地盘谁大)</option>
-              <option value="capture" data-target="5">⚔️ 吃子大战 (先吃5子赢)</option>
-              <option value="capture" data-target="3">⚔️ 吃子大战 (先吃3子赢)</option>
-            </select>
+            <!-- 对局设置选项 -->
+            <div class="toggle-row">
+              <span>棋盘规格</span>
+              <select id="selectBoardSize" style="padding: 6px 10px; border-radius: 8px; border: 1px solid #ddd; font-weight: 700; background: #fff;">
+                <option value="9" selected>9路盘 (14级主力)</option>
+                <option value="13">13路盘 (中盘实战)</option>
+                <option value="19">19路盘 (标准大盘)</option>
+              </select>
+            </div>
+
+            <div class="toggle-row" id="captureTargetRow" style="display: none;">
+              <span>吃子目标</span>
+              <select id="selectGameMode" style="padding: 6px 10px; border-radius: 8px; border: 1px solid #ddd; font-weight: 700; background: #fff;">
+                <option value="territory" selected>🏰 庄园争夺战 (比地盘谁大)</option>
+                <option value="capture" data-target="5">⚔️ 吃子大战 (先吃5子赢)</option>
+                <option value="capture" data-target="3">⚔️ 吃子大战 (先吃3子赢)</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        <!-- 局后“一分钟萌宠复盘”控制面板 -->
+        <!-- 局后“全盘深度复盘总结与精讲”控制面板 -->
         <div id="reviewControls" style="display: none; flex-direction: column; gap: 10px;">
-          <div class="review-trend-bar" id="reviewTrendBar" style="display: none;"></div>
+          <!-- 本局综合总结与指导建议卡片 -->
+          <div class="review-summary-card" id="reviewSummaryCard"></div>
+
+          <!-- SVG 局势走势迷你折线图 -->
+          <div class="review-chart-box" id="reviewChartBox" style="display: none;"></div>
+
+          <!-- 妙招 / 失误 / 转折 清单切换胶囊 -->
+          <div class="review-list-tabs" id="reviewListTabs">
+            <button class="review-tab-btn active" id="btnTabMistakes">💦 失误 (<span id="reviewMistakeCount">0</span>)</button>
+            <button class="review-tab-btn" id="btnTabHighlights">🌟 妙招 (<span id="reviewHighlightCount">0</span>)</button>
+            <button class="review-tab-btn" id="btnTabTurning">🌊 转折 (<span id="reviewTurningCount">0</span>)</button>
+          </div>
+
+          <!-- 可点击跳转的条目列表 -->
+          <div class="review-items-list" id="reviewItemsList"></div>
+
           <div class="action-buttons">
             <button class="btn-fun btn-secondary" id="btnReviewPrev">
               <span>⏮️</span> 上一手
@@ -313,36 +345,29 @@
             <button class="btn-fun btn-primary" id="btnReviewNext">
               <span>⏭️</span> 下一手
             </button>
-            <button class="btn-fun btn-green" id="btnReviewBest">
-              <span>🌟</span> 看妙手
-            </button>
-            <button class="btn-fun btn-accent" id="btnReviewMistake">
-              <span>💦</span> 看失误
-            </button>
           </div>
-          <button class="btn-fun btn-telescope" id="btnReviewTurning" style="width: 100%; display: none;">
-            <span>🌊</span> 看局势转折点
-          </button>
-          <button class="btn-fun btn-secondary" id="btnExitReview" style="width: 100%;">
-            <span>🔙</span> 结束复盘，回到对局
+          <button class="btn-fun btn-green" id="btnExitReview" style="width: 100%;">
+            <span>🔙</span> 结束复盘，再来一局
           </button>
         </div>
 
-        <!-- 少儿贴心辅助开关 -->
-        <div class="toggle-row">
-          <span>🟢 气数与危险预警提示</span>
-          <label class="switch">
-            <input type="checkbox" id="toggleLiberties">
-            <span class="slider"></span>
-          </label>
-        </div>
+        <!-- 少儿贴心辅助开关（闯关常显，对弈模式下收纳进设置抽屉以锁定一屏） -->
+        <div class="side-toggles-group" id="sideTogglesGroup">
+          <div class="toggle-row">
+            <span>🟢 气数与危险预警提示</span>
+            <label class="switch">
+              <input type="checkbox" id="toggleLiberties">
+              <span class="slider"></span>
+            </label>
+          </div>
 
-        <div class="toggle-row">
-          <span>🗺️ 地盘与势力雷达 (看得见的庄园)</span>
-          <label class="switch">
-            <input type="checkbox" id="toggleRadar">
-            <span class="slider"></span>
-          </label>
+          <div class="toggle-row">
+            <span>🗺️ 地盘与势力雷达 (看得见的庄园)</span>
+            <label class="switch">
+              <input type="checkbox" id="toggleRadar">
+              <span class="slider"></span>
+            </label>
+          </div>
         </div>
       </div>
     </div>

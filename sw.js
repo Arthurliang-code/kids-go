@@ -1,6 +1,6 @@
-// sw.js - Service Worker 离线缓存引擎（v17 包含60关全量 Edge Neural 微软神经网络真声、庄园法宝与局势复盘预缓存）
+// sw.js - Service Worker 离线缓存引擎（v18 iPad沉浸锁屏操控 · 99围棋14级庄园AI · 静默对弈与全盘复盘精讲）
 
-const CACHE_NAME = 'kids-go-v17-manor-weapons';
+const CACHE_NAME = 'kids-go-v18-ipad-focus-14k-review';
 
 const STATIC_ASSETS = [
   './',
