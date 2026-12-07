@@ -11,7 +11,7 @@ if (typeof window === 'undefined' && typeof require !== 'undefined') {
 const RANKS = [
   {
     level: 1,
-    name: "18K 萌新小兔",
+    name: "入门 · 萌新小兔 (18级)",
     animal: "小兔",
     icon: "🐰",
     title: "启蒙入门伴侣",
@@ -31,7 +31,7 @@ const RANKS = [
   },
   {
     level: 2,
-    name: "14K 机智小狐",
+    name: "初级 · 机智小狐 (14级)",
     animal: "小狐狸",
     icon: "🦊",
     title: "99围棋14级标准",
@@ -51,7 +51,7 @@ const RANKS = [
   },
   {
     level: 3,
-    name: "10K 沉着小鹿",
+    name: "中级 · 沉着小鹿 (10级)",
     animal: "小鹿",
     icon: "🦌",
     title: "进阶控盘高手",
@@ -71,7 +71,7 @@ const RANKS = [
   },
   {
     level: 4,
-    name: "5K 威武大象",
+    name: "高手 · 威武大象 (5级)",
     animal: "大象",
     icon: "🐘",
     title: "破阵大将军",
@@ -91,7 +91,7 @@ const RANKS = [
   },
   {
     level: 5,
-    name: "1D 神算熊猫",
+    name: "大师 · 神算熊猫 (1段)",
     animal: "熊猫师傅",
     icon: "🐼",
     title: "棋圣大宗师",
