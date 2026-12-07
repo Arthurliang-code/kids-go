@@ -1,6 +1,6 @@
-// sw.js - Service Worker 离线缓存引擎（v19.0 围地竞技场4维勋章体系 + 3D旋转粒子特效）
+// sw.js - Service Worker 离线缓存引擎（v19.1 围地竞技场4维勋章 + 全屏烟花超炫3D旋转特效）
 
-const CACHE_NAME = 'kids-go-v19-0-arena-badges';
+const CACHE_NAME = 'kids-go-v19-1-fancy-badges';
 
 const STATIC_ASSETS = [
   './',

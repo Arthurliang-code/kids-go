@@ -956,6 +956,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="badge-medallion-3d">
           <div class="badge-face badge-face-front">
             <div class="badge-icon">${icon}</div>
+            <div class="badge-holo-prism"></div>
             <div class="badge-foil-sweep"></div>
           </div>
           <div class="badge-face badge-face-back">
@@ -968,22 +969,300 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
   }
 
-  // 生成扩散冲击波光环与星光粒子爆裂效果（纯本地轻量化 DOM 动画，860ms 自动清理）
-  function spawnBadgeParticles(stageEl, tierClass = 'tier-emerald', combo = 1, isLarge = false) {
+  // 全屏 Canvas 2D 物理彩带烟花 + 流星光尾引擎（按需运行，无粒子时自动休眠零开销）
+  let badgeFxParticles = [];
+  let badgeFxFlares = [];
+  let badgeFxRafId = null;
+
+  function getStageScreenCenter(stageEl) {
+    const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 800;
+    const winH = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 600;
+    if (stageEl && typeof stageEl.getBoundingClientRect === 'function') {
+      const r = stageEl.getBoundingClientRect();
+      if (r && r.width > 0 && r.height > 0) {
+        return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+      }
+    }
+    return { cx: winW / 2, cy: winH / 2 };
+  }
+
+  function startBadgeFxLoop() {
+    if (badgeFxRafId !== null) return;
+    const fxCanvas = typeof document !== 'undefined' ? document.getElementById('badgeFxCanvas') : null;
+    if (!fxCanvas || typeof fxCanvas.getContext !== 'function') {
+      badgeFxParticles = [];
+      badgeFxFlares = [];
+      return;
+    }
+    const fCtx = fxCanvas.getContext('2d');
+    if (!fCtx) {
+      badgeFxParticles = [];
+      badgeFxFlares = [];
+      return;
+    }
+
+    const tick = () => {
+      const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 800;
+      const winH = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 600;
+      const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+      const targetW = Math.floor(winW * dpr);
+      const targetH = Math.floor(winH * dpr);
+      if (fxCanvas.width !== targetW || fxCanvas.height !== targetH) {
+        fxCanvas.width = targetW;
+        fxCanvas.height = targetH;
+      }
+
+      try {
+        fCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        fCtx.clearRect(0, 0, winW, winH);
+
+        // 1. 绘制中心镜头十字星芒闪光
+        for (let i = badgeFxFlares.length - 1; i >= 0; i--) {
+          const fl = badgeFxFlares[i];
+          fl.life += 1;
+          const t = fl.life / fl.maxLife;
+          if (t >= 1) {
+            badgeFxFlares.splice(i, 1);
+            continue;
+          }
+          const alpha = (1 - t) * 0.85;
+          const r = fl.maxR * Math.sin(t * Math.PI);
+          fCtx.save();
+          fCtx.globalAlpha = alpha;
+          fCtx.translate(fl.x, fl.y);
+          fCtx.rotate(fl.rot + t * 0.7);
+          fCtx.fillStyle = fl.color;
+          // 十字星芒菱形
+          for (let arm = 0; arm < 2; arm++) {
+            fCtx.rotate(Math.PI / 2);
+            fCtx.beginPath();
+            fCtx.moveTo(-r, 0);
+            fCtx.lineTo(0, -r * 0.14);
+            fCtx.lineTo(r, 0);
+            fCtx.lineTo(0, r * 0.14);
+            fCtx.closePath();
+            fCtx.fill();
+          }
+          fCtx.restore();
+        }
+
+        // 2. 绘制 3D 翻滚金属彩带与流星彗尾星芒
+        for (let i = badgeFxParticles.length - 1; i >= 0; i--) {
+          const p = badgeFxParticles[i];
+          p.life += 1;
+          if (p.life >= p.maxLife) {
+            badgeFxParticles.splice(i, 1);
+            continue;
+          }
+          p.vx *= p.drag;
+          p.vy = p.vy * p.drag + p.gravity;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.tilt += p.tiltSpeed;
+          p.rot += p.rotSpeed;
+
+          const progress = p.life / p.maxLife;
+          const alpha = progress < 0.7 ? 1 : Math.max(0, 1 - (progress - 0.7) / 0.3);
+
+          if (p.kind === 'comet') {
+            p.trail.push({ x: p.x, y: p.y });
+            if (p.trail.length > 5) p.trail.shift();
+
+            fCtx.save();
+            fCtx.globalAlpha = alpha * 0.75;
+            if (p.trail.length >= 2) {
+              fCtx.strokeStyle = p.color;
+              fCtx.lineWidth = p.size * 0.65;
+              fCtx.beginPath();
+              fCtx.moveTo(p.trail[0].x, p.trail[0].y);
+              for (let k = 1; k < p.trail.length; k++) {
+                fCtx.lineTo(p.trail[k].x, p.trail[k].y);
+              }
+              fCtx.stroke();
+            }
+            fCtx.globalAlpha = alpha;
+            fCtx.translate(p.x, p.y);
+            fCtx.rotate(p.rot);
+            fCtx.fillStyle = p.color;
+            // 四角星芒
+            const sr = p.size;
+            fCtx.beginPath();
+            for (let s = 0; s < 4; s++) {
+              const a1 = (s * Math.PI) / 2;
+              const a2 = a1 + Math.PI / 4;
+              if (s === 0) fCtx.moveTo(Math.cos(a1) * sr, Math.sin(a1) * sr);
+              else fCtx.lineTo(Math.cos(a1) * sr, Math.sin(a1) * sr);
+              fCtx.lineTo(Math.cos(a2) * sr * 0.36, Math.sin(a2) * sr * 0.36);
+            }
+            fCtx.closePath();
+            fCtx.fill();
+            fCtx.restore();
+          } else {
+            // 3D 翻滚彩带 / 圆形星尘
+            fCtx.save();
+            fCtx.globalAlpha = alpha;
+            fCtx.translate(p.x, p.y);
+            fCtx.rotate(p.rot);
+            const scaleY = Math.cos(p.tilt);
+            fCtx.fillStyle = p.color;
+            if (p.kind === 'dust') {
+              fCtx.beginPath();
+              fCtx.arc(0, 0, p.size * 0.45, 0, Math.PI * 2);
+              fCtx.fill();
+            } else {
+              fCtx.fillRect(-p.w / 2, (-p.h / 2) * scaleY, p.w, Math.max(1.5, Math.abs(p.h * scaleY)));
+            }
+            fCtx.restore();
+          }
+        }
+      } catch (_) {
+        badgeFxParticles = [];
+        badgeFxFlares = [];
+      }
+
+      if (badgeFxParticles.length > 0 || badgeFxFlares.length > 0) {
+        badgeFxRafId = requestAnimationFrame(tick);
+      } else {
+        try {
+          fCtx.clearRect(0, 0, winW, winH);
+        } catch (_) {}
+        badgeFxRafId = null;
+      }
+    };
+
+    badgeFxRafId = requestAnimationFrame(tick);
+  }
+
+  function launchBadgeFireworks(stageEl, tierClass = 'tier-emerald', combo = 1, isLarge = false) {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      } catch (_) {}
+    }
+    const { cx, cy } = getStageScreenCenter(stageEl);
+    const paletteMap = {
+      'tier-emerald': ['#2ed573', '#ffd32a', '#7bed9f', '#00d2d3', '#ffffff'],
+      'tier-sapphire': ['#1e90ff', '#70a1ff', '#00d2d3', '#ffd32a', '#ffffff'],
+      'tier-amethyst': ['#9b59b6', '#ff6b81', '#d980fa', '#ffd32a', '#70a1ff'],
+      'tier-legendary': ['#ffd32a', '#ff9f43', '#ff6b81', '#2ed573', '#1e90ff', '#a55eea']
+    };
+    const colors = paletteMap[tierClass] || paletteMap['tier-emerald'];
+
+    // 中心十字星芒闪光
+    badgeFxFlares.push({
+      x: cx,
+      y: cy,
+      maxR: (isLarge ? 105 : 68) + combo * 14,
+      rot: Math.random() * Math.PI,
+      color: combo >= 3 ? '#ffd32a' : colors[0],
+      life: 0,
+      maxLife: 18 + combo * 3
+    });
+
+    const totalCount = (isLarge ? 48 : 34) + Math.min(Math.max(combo - 1, 0), 2) * 14;
+    for (let i = 0; i < totalCount; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const isComet = i % 3 === 0;
+      const speedBase = (isLarge ? 5.2 : 3.8) + combo * 0.9;
+      const speed = speedBase * (0.45 + Math.random() * 0.95);
+      badgeFxParticles.push({
+        kind: isComet ? 'comet' : 'confetti',
+        x: cx + (Math.random() - 0.5) * 18,
+        y: cy + (Math.random() - 0.5) * 18,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - (isLarge ? 3.2 : 2.4),
+        gravity: isComet ? 0.16 : 0.24,
+        drag: isComet ? 0.96 : 0.985,
+        size: (isLarge ? 8 : 6.5) + Math.random() * 4,
+        w: 6 + Math.random() * 5,
+        h: 4 + Math.random() * 3,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.28,
+        tilt: Math.random() * Math.PI * 2,
+        tiltSpeed: 0.14 + Math.random() * 0.2,
+        color: colors[i % colors.length],
+        trail: [],
+        life: 0,
+        maxLife: 42 + Math.floor(Math.random() * 26)
+      });
+    }
+
+    // 防止连续猛点颗粒过多
+    if (badgeFxParticles.length > 220) {
+      badgeFxParticles = badgeFxParticles.slice(badgeFxParticles.length - 220);
+    }
+    startBadgeFxLoop();
+  }
+
+  function launchLockedSparkles(stageEl) {
+    const { cx, cy } = getStageScreenCenter(stageEl);
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI * 2 * i) / 8 + Math.random() * 0.3;
+      const sp = 1.6 + Math.random() * 1.6;
+      badgeFxParticles.push({
+        kind: 'dust',
+        x: cx,
+        y: cy,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 1.2,
+        gravity: 0.12,
+        drag: 0.96,
+        size: 5 + Math.random() * 3,
+        w: 4,
+        h: 4,
+        rot: 0,
+        rotSpeed: 0,
+        tilt: 0,
+        tiltSpeed: 0,
+        color: i % 2 === 0 ? '#dfe6e9' : '#ffeaa7',
+        trail: [],
+        life: 0,
+        maxLife: 24 + Math.floor(Math.random() * 10)
+      });
+    }
+    startBadgeFxLoop();
+  }
+
+  // 生成圣光旋转射线、3层扩散光环、连击狂欢气泡与星光粒子爆裂效果
+  function spawnBadgeParticles(stageEl, tierClass = 'tier-emerald', combo = 1, isLarge = false, toastText = null) {
     if (!stageEl || typeof document.createElement !== 'function') return;
 
     if (typeof stageEl.querySelectorAll === 'function') {
-      stageEl.querySelectorAll('.badge-shockwave-ring, .badge-spark-particle').forEach(node => {
+      stageEl.querySelectorAll('.badge-shockwave-ring, .badge-spark-particle, .badge-burst-rays, .badge-combo-toast').forEach(node => {
         if (typeof node.remove === 'function') node.remove();
       });
     }
 
+    // 旋转圣光射线盘
+    const rays = document.createElement('span');
+    rays.className = 'badge-burst-rays';
+    stageEl.appendChild(rays);
+
+    // 3层彩色扩散冲击波光环
     const ring1 = document.createElement('span');
     ring1.className = 'badge-shockwave-ring';
     const ring2 = document.createElement('span');
     ring2.className = 'badge-shockwave-ring ring-secondary';
+    const ring3 = document.createElement('span');
+    ring3.className = 'badge-shockwave-ring ring-tertiary';
     stageEl.appendChild(ring1);
     stageEl.appendChild(ring2);
+    stageEl.appendChild(ring3);
+
+    // 漂浮连击狂欢气泡
+    const toast = document.createElement('span');
+    toast.className = `badge-combo-toast ${combo >= 3 ? 'toast-combo-3' : (combo === 2 ? 'toast-combo-2' : '')}`;
+    if (toastText) {
+      toast.textContent = toastText;
+    } else if (combo >= 3) {
+      toast.textContent = `🌈 x${combo} 超新星爆发！`;
+    } else if (combo === 2) {
+      toast.textContent = '🔥 x2 炫彩连转！';
+    } else {
+      const praiseList = ['✨ 璀璨闪耀！', '💫 酷炫旋转！', '🌟 荣耀绽放！'];
+      toast.textContent = praiseList[Math.floor(Math.random() * praiseList.length)];
+    }
+    stageEl.appendChild(toast);
 
     const paletteMap = {
       'tier-emerald': ['#2ed573', '#ffd32a', '#7bed9f', '#ffffff'],
@@ -992,12 +1271,12 @@ document.addEventListener('DOMContentLoaded', () => {
       'tier-legendary': ['#ffd32a', '#ff9f43', '#ff6b81', '#2ed573']
     };
     const colors = paletteMap[tierClass] || paletteMap['tier-emerald'];
-    const symbols = ['✦', '★', '●', '✧'];
-    const count = (isLarge ? 16 : 10) + Math.min(Math.max(combo - 1, 0), 2) * 3;
-    const minR = isLarge ? 68 : 42;
-    const maxR = isLarge ? 118 : 74;
+    const symbols = ['✦', '★', '●', '✧', '✨'];
+    const count = (isLarge ? 18 : 12) + Math.min(Math.max(combo - 1, 0), 2) * 4;
+    const minR = isLarge ? 74 : 46;
+    const maxR = isLarge ? 132 : 84;
 
-    const spawned = [ring1, ring2];
+    const spawned = [rays, ring1, ring2, ring3, toast];
     for (let i = 0; i < count; i++) {
       const p = document.createElement('span');
       p.className = 'badge-spark-particle';
@@ -1006,7 +1285,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const dist = minR + Math.random() * (maxR - minR);
       const tx = Math.round(Math.cos(angle) * dist);
       const ty = Math.round(Math.sin(angle) * dist);
-      const rot = Math.round(120 + Math.random() * 240);
+      const rot = Math.round(140 + Math.random() * 280);
       if (p.style && typeof p.style.setProperty === 'function') {
         p.style.setProperty('--tx', `${tx}px`);
         p.style.setProperty('--ty', `${ty}px`);
@@ -1021,46 +1300,89 @@ document.addEventListener('DOMContentLoaded', () => {
       spawned.forEach(node => {
         if (node && typeof node.remove === 'function') node.remove();
       });
-    }, 860);
+    }, 1060);
   }
 
-  // 触发 3D 双面勋章点击旋转（已解锁连击超级旋风 / 未解锁轻柔晃动）
-  function triggerBadgeSpin(stageEl, { unlocked = false, tierClass = 'tier-emerald', comboKey = 'default', isLarge = false } = {}) {
+  const stageSpinTimers = new WeakMap();
+  const stageLockTimers = new WeakMap();
+  const cardJuicyTimers = new WeakMap();
+
+  // 触发 3D 双面勋章点击旋转（3 阶连击超新星旋风 + 全屏物理彩带烟花 / 未解锁柔和星尘提示）
+  function triggerBadgeSpin(stageEl, { unlocked = false, tierClass = 'tier-emerald', comboKey = 'default', isLarge = false, progressText = '' } = {}) {
     if (!stageEl || !stageEl.classList) return;
 
+    const parentCard = typeof stageEl.closest === 'function'
+      ? stageEl.closest('.badge-item, .weapon-card, .crown-card')
+      : null;
+
     if (!unlocked) {
+      const prevLockTimer = stageLockTimers.get(stageEl);
+      if (prevLockTimer) clearTimeout(prevLockTimer);
       stageEl.classList.remove('is-locked-shake');
       void stageEl.offsetWidth;
       stageEl.classList.add('is-locked-shake');
+      if (typeof document.createElement === 'function') {
+        if (typeof stageEl.querySelectorAll === 'function') {
+          stageEl.querySelectorAll('.badge-combo-toast').forEach(n => {
+            if (typeof n.remove === 'function') n.remove();
+          });
+        }
+        const lockToast = document.createElement('span');
+        lockToast.className = 'badge-combo-toast toast-locked';
+        lockToast.textContent = progressText ? `🔒 ${progressText}` : '🔒 加油，即将点亮！';
+        stageEl.appendChild(lockToast);
+        setTimeout(() => {
+          if (lockToast && typeof lockToast.remove === 'function') lockToast.remove();
+        }, 1060);
+      }
+      launchLockedSparkles(stageEl);
       if (typeof SoundEffects.playBadgeLocked === 'function') {
         SoundEffects.playBadgeLocked();
       }
-      setTimeout(() => {
+      stageLockTimers.set(stageEl, setTimeout(() => {
         if (stageEl.classList) stageEl.classList.remove('is-locked-shake');
-      }, 520);
+        stageLockTimers.delete(stageEl);
+      }, 520));
       return;
     }
 
+    const prevSpinTimer = stageSpinTimers.get(stageEl);
+    if (prevSpinTimer) clearTimeout(prevSpinTimer);
+
     const now = Date.now();
     const prev = badgeSpinCombos.get(comboKey);
-    const combo = prev && (now - prev.time < 1400) ? Math.min(prev.combo + 1, 3) : 1;
+    const combo = prev && (now - prev.time < 1500) ? Math.min(prev.combo + 1, 3) : 1;
     badgeSpinCombos.set(comboKey, { combo, time: now });
 
-    stageEl.classList.remove('is-spinning', 'is-super-spinning');
+    stageEl.classList.remove('is-spinning', 'is-super-spinning', 'is-max-spinning');
     void stageEl.offsetWidth;
-    const spinClass = combo >= 2 ? 'is-super-spinning' : 'is-spinning';
+    const spinClass = combo >= 3 ? 'is-max-spinning' : (combo === 2 ? 'is-super-spinning' : 'is-spinning');
     stageEl.classList.add(spinClass);
 
+    if (parentCard && parentCard.classList) {
+      const prevJuicy = cardJuicyTimers.get(parentCard);
+      if (prevJuicy) clearTimeout(prevJuicy);
+      parentCard.classList.remove('badge-card-juicy');
+      void parentCard.offsetWidth;
+      parentCard.classList.add('badge-card-juicy');
+      cardJuicyTimers.set(parentCard, setTimeout(() => {
+        if (parentCard.classList) parentCard.classList.remove('badge-card-juicy');
+        cardJuicyTimers.delete(parentCard);
+      }, 600));
+    }
+
     spawnBadgeParticles(stageEl, tierClass, combo, isLarge);
+    launchBadgeFireworks(stageEl, tierClass, combo, isLarge);
     if (typeof SoundEffects.playBadgeSpin === 'function') {
       SoundEffects.playBadgeSpin(tierClass, combo);
     }
 
-    setTimeout(() => {
+    stageSpinTimers.set(stageEl, setTimeout(() => {
       if (stageEl.classList) {
-        stageEl.classList.remove('is-spinning', 'is-super-spinning');
+        stageEl.classList.remove('is-spinning', 'is-super-spinning', 'is-max-spinning');
       }
-    }, 990);
+      stageSpinTimers.delete(stageEl);
+    }, 1180));
   }
 
   // 打开 3D 荣誉鉴赏台弹窗
@@ -1080,7 +1402,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (inspectBadgeMeta) {
       const earnedDate = userProgress.badgeEarnedDates && userProgress.badgeEarnedDates[meta.comboKey];
       inspectBadgeMeta.textContent = meta.unlocked
-        ? (earnedDate ? `✨ 点亮于 ${earnedDate} · 点击上方大勋章可无限 3D 旋转！` : '✨ 已点亮荣誉 · 点击上方大勋章可无限 3D 旋转！')
+        ? (earnedDate ? `✨ 点亮于 ${earnedDate} · 连点大勋章有超新星烟花特效！` : '✨ 已点亮荣誉 · 连点大勋章有超新星烟花特效！')
         : `🎯 解锁条件：${meta.progressText || meta.desc}`;
     }
 
@@ -1090,6 +1412,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="badge-medallion-3d">
           <div class="badge-face badge-face-front" style="${meta.unlocked ? '' : 'filter: grayscale(85%); opacity: 0.7;'}">
             <div class="badge-icon">${meta.icon}</div>
+            <div class="badge-holo-prism"></div>
             <div class="badge-foil-sweep"></div>
           </div>
           <div class="badge-face badge-face-back">
@@ -1145,7 +1468,8 @@ document.addEventListener('DOMContentLoaded', () => {
       triggerBadgeSpin(stageEl, {
         unlocked: !!meta.unlocked,
         tierClass: meta.tierClass || 'tier-emerald',
-        comboKey: meta.comboKey || meta.name
+        comboKey: meta.comboKey || meta.name,
+        progressText: meta.progressText || ''
       });
     };
   }
@@ -4626,7 +4950,7 @@ document.addEventListener('DOMContentLoaded', () => {
       triggerBadgeSpin(inspectMedallionStage, {
         unlocked: true,
         tierClass: meta.tierClass || 'tier-legendary',
-        comboKey: `inspect_btn_${meta.comboKey || 'default'}`,
+        comboKey: `inspect_${meta.comboKey || 'default'}`,
         isLarge: true
       });
     };

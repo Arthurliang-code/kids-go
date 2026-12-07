@@ -305,17 +305,25 @@ async function runChromeAudit(targetPath) {
             assertClickable('btnInspectSpin', 'InspectModal', true);
             assertClickable('btnCloseInspectModal', 'InspectModal', true);
             document.getElementById('btnInspectSpin').click();
-            await new Promise(r => setTimeout(r, 100));
+            await new Promise(r => setTimeout(r, 80));
+            document.getElementById('btnInspectSpin').click();
+            await new Promise(r => setTimeout(r, 80));
             document.getElementById('btnInspectSpin').click();
             await new Promise(r => setTimeout(r, 100));
             const inspectStage = document.getElementById('inspectMedallionStage');
             const sparks = inspectStage ? inspectStage.querySelectorAll('.badge-spark-particle').length : 0;
             const rings = inspectStage ? inspectStage.querySelectorAll('.badge-shockwave-ring').length : 0;
-            if (!inspectStage || (!inspectStage.classList.contains('is-spinning') && !inspectStage.classList.contains('is-super-spinning'))) {
-              failures.push('InspectModal: 点击再转一圈未触发 3D 旋转');
+            const rays = inspectStage ? inspectStage.querySelectorAll('.badge-burst-rays').length : 0;
+            const toasts = inspectStage ? inspectStage.querySelectorAll('.badge-combo-toast').length : 0;
+            const fxCanvas = document.getElementById('badgeFxCanvas');
+            if (!fxCanvas || getComputedStyle(fxCanvas).pointerEvents !== 'none') {
+              failures.push('InspectModal: 缺少 #badgeFxCanvas 或 pointer-events 不为 none');
             }
-            if (sparks < 10 || rings < 2) {
-              failures.push('InspectModal: 未生成足够的粒子礼花或冲击波光环 (sparks=' + sparks + ', rings=' + rings + ')');
+            if (!inspectStage || (!inspectStage.classList.contains('is-spinning') && !inspectStage.classList.contains('is-super-spinning') && !inspectStage.classList.contains('is-max-spinning'))) {
+              failures.push('InspectModal: 连续点击再转一圈未触发 3D 旋转');
+            }
+            if (sparks < 12 || rings < 3 || rays < 1 || toasts < 1) {
+              failures.push('InspectModal: 超炫特效元素缺失 (sparks=' + sparks + ', rings=' + rings + ', rays=' + rays + ', toasts=' + toasts + ')');
             }
             document.getElementById('btnCloseInspectModal').click();
             await new Promise(r => setTimeout(r, 100));

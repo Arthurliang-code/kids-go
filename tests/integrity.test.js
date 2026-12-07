@@ -378,7 +378,7 @@ expectedArenaIds.forEach(id => {
     throw new Error(`js/app.js 缺失围地竞技场勋章定义: ${id}`);
   }
 });
-['evaluateTerritoryArenaMatch', 'triggerBadgeSpin', 'spawnBadgeParticles', 'openBadgeInspectModal'].forEach(fnName => {
+['evaluateTerritoryArenaMatch', 'triggerBadgeSpin', 'spawnBadgeParticles', 'openBadgeInspectModal', 'launchBadgeFireworks'].forEach(fnName => {
   if (!appContent.includes(fnName)) {
     throw new Error(`js/app.js 缺失围地勋章/3D旋转核心函数: ${fnName}`);
   }
@@ -388,12 +388,12 @@ expectedArenaIds.forEach(id => {
     throw new Error(`js/audio.js 缺失勋章旋转音效函数: ${fnName}`);
   }
 });
-['badgeCategoryTabs', 'territoryArenaBadgesGrid', 'arenaStatsBanner', 'badgeInspectModal'].forEach(domId => {
+['badgeCategoryTabs', 'territoryArenaBadgesGrid', 'arenaStatsBanner', 'badgeInspectModal', 'badgeFxCanvas'].forEach(domId => {
   if (!htmlContent.includes(`id="${domId}"`)) {
     throw new Error(`index.html 缺失勋章体系 DOM 容器: #${domId}`);
   }
 });
-['badgeSpin3D', 'badgeSuperSpin3D', 'badgeParticleBurst', 'badge-face-back'].forEach(cssKey => {
+['badgeSpin3D', 'badgeSuperSpin3D', 'badgeMaxSpin3D', 'badgeParticleBurst', 'badgeBurstRays', 'badge-holo-prism', 'badge-face-back'].forEach(cssKey => {
   if (!cssContent.includes(cssKey)) {
     throw new Error(`css/style.css 缺失 3D 旋转特效关键样式: ${cssKey}`);
   }
