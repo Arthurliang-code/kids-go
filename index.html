@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#ff6b81">
 
-  <link rel="stylesheet" href="css/style.css?v=181">
+  <link rel="stylesheet" href="css/style.css?v=190">
 </head>
 <body>
 
@@ -97,36 +97,91 @@
                 <span class="player-rank-title-pill" id="playerRankTitle">🌱 启蒙小棋童</span>
               </div>
             </div>
-            <div class="badge-count-badge">
-              已点亮 <span id="unlockedBadgesCount" class="badge-highlight-num">0</span> / 60 枚
+            <div class="badge-hero-counts">
+              <span class="badge-arena-pill">🏰 围地竞技场 <b id="unlockedArenaBadgesCount">0</b> / 16</span>
+              <div class="badge-count-badge">
+                技能勋章 <span id="unlockedBadgesCount" class="badge-highlight-num">0</span> / 60 枚
+              </div>
             </div>
           </div>
-          <p class="badge-hero-subtitle">闯关赢勋章、解锁【庄园法宝】武装自己，去庄园争夺战称霸全盘！</p>
+          <p class="badge-hero-subtitle">下围地竞技场赢 4 维 16 枚专属勋章，点一点勋章还会 3D 立体旋转放礼花哦！</p>
           <div class="badge-progress-track">
             <div class="badge-progress-fill" id="badgeProgressBar" style="width: 0%;"></div>
           </div>
         </div>
 
+        <!-- 🏅 勋章馆分类导航胶囊 -->
+        <div class="badge-category-tabs" id="badgeCategoryTabs">
+          <button type="button" class="badge-cat-tab active" data-cat="all" id="btnBadgeCatAll">🏆 全部荣誉</button>
+          <button type="button" class="badge-cat-tab" data-cat="arena" id="btnBadgeCatArena">🏰 围地竞技场 (<span id="catArenaCount">0/16</span>)</button>
+          <button type="button" class="badge-cat-tab" data-cat="weapons" id="btnBadgeCatWeapons">🎒 庄园法宝</button>
+          <button type="button" class="badge-cat-tab" data-cat="crowns" id="btnBadgeCatCrowns">👑 毕业皇冠</button>
+          <button type="button" class="badge-cat-tab" data-cat="special" id="btnBadgeCatSpecial">🌟 趣味挑战</button>
+          <button type="button" class="badge-cat-tab" data-cat="skills" id="btnBadgeCatSkills">🏅 60关技能</button>
+        </div>
+
+        <!-- 🏰 围地竞技场专属勋章（4 维 16 枚） -->
+        <div class="badge-section-block" data-badge-section="arena" id="arenaTerritorySection">
+          <div class="badge-section-title">
+            🏰 围地竞技场专属勋章
+            <span class="badge-section-sub">（点击任意勋章体验 3D 旋转与粒子礼花特效，连续点击触发超级旋风！）</span>
+          </div>
+          <div class="arena-stats-banner" id="arenaStatsBanner">
+            <div class="arena-stats-grid">
+              <div class="arena-stat-cell">
+                <span class="arena-stat-label">🎲 下的盘数</span>
+                <span class="arena-stat-value" id="arenaStatPlays">0 盘</span>
+              </div>
+              <div class="arena-stat-cell">
+                <span class="arena-stat-label">🏆 胜利与连胜</span>
+                <span class="arena-stat-value" id="arenaStatWins">0 胜 / 连胜 0</span>
+              </div>
+              <div class="arena-stat-cell">
+                <span class="arena-stat-label">📊 胜的目数</span>
+                <span class="arena-stat-value" id="arenaStatMargin">累计 0 目 / 最高 0</span>
+              </div>
+              <div class="arena-stat-cell">
+                <span class="arena-stat-label">⏱️ 专注思考</span>
+                <span class="arena-stat-value" id="arenaStatThink">0 分钟</span>
+              </div>
+            </div>
+            <div class="arena-banner-footer">
+              <div class="arena-next-target" id="arenaNextTargetBar">🎯 下一枚勋章触手可及：完成第 1 盘围地对局即可点亮【初探庄园】！</div>
+              <button type="button" class="btn-fun btn-green btn-go-arena" id="btnGoTerritoryArena">
+                <span>⚔️</span> 去下围地竞技场
+              </button>
+            </div>
+          </div>
+          <div class="arena-subfilter-bar" id="arenaSubFilterBar">
+            <button type="button" class="arena-sub-pill active" data-dim="all" id="btnArenaDimAll">✨ 全部 16 枚</button>
+            <button type="button" class="arena-sub-pill" data-dim="plays" id="btnArenaDimPlays">🎲 下的盘数</button>
+            <button type="button" class="arena-sub-pill" data-dim="wins" id="btnArenaDimWins">🏆 胜利次数</button>
+            <button type="button" class="arena-sub-pill" data-dim="margin" id="btnArenaDimMargin">📊 胜的目数</button>
+            <button type="button" class="arena-sub-pill" data-dim="think" id="btnArenaDimThink">⏱️ 思考时间</button>
+          </div>
+          <div class="arena-badges-grid" id="territoryArenaBadgesGrid"></div>
+        </div>
+
         <!-- 🎒 庄园法宝与能力装备栏 -->
-        <div class="badge-section-block">
+        <div class="badge-section-block" data-badge-section="weapons">
           <div class="badge-section-title">🎒 庄园法宝与能力装备库 <span class="badge-section-sub">（点亮勋章即可解锁，直接在【🏰 庄园争夺战】生效！）</span></div>
           <div class="weapons-grid" id="weaponsLoadoutGrid"></div>
         </div>
 
         <!-- 👑 专题毕业大皇冠 -->
-        <div class="badge-section-block">
+        <div class="badge-section-block" data-badge-section="crowns">
           <div class="badge-section-title">👑 六大专题毕业大皇冠</div>
           <div class="crowns-grid" id="crownsGrid"></div>
         </div>
 
         <!-- 🌟 庄园实战挑战勋章 -->
-        <div class="badge-section-block">
+        <div class="badge-section-block" data-badge-section="special">
           <div class="badge-section-title">🌟 庄园实战趣味挑战勋章</div>
           <div class="special-badges-grid" id="specialBadgesGrid"></div>
         </div>
 
         <!-- 🏅 全套 60 关技能勋章 -->
-        <div class="badge-section-block">
+        <div class="badge-section-block" data-badge-section="skills">
           <div class="badge-section-title">🏅 60 关技能荣誉勋章</div>
           <div class="badge-grid" id="badgeGrid">
             <!-- 动态生成勋章卡片 -->
@@ -348,6 +403,9 @@
       <button class="btn-fun btn-green" id="btnModalSecondary" style="display: none; width: 100%; font-size: 18px; padding: 14px; margin-top: 10px;">
         🔍 熊猫带我复盘
       </button>
+      <button class="btn-fun btn-accent" id="btnModalArenaBadges" style="display: none; width: 100%; font-size: 17px; padding: 13px; margin-top: 10px;">
+        ✨ 旋转欣赏围地新勋章
+      </button>
     </div>
   </div>
 
@@ -355,7 +413,7 @@
   <div class="modal-overlay" id="badgeModal">
     <div class="modal-content badge-unlock-card">
       <div class="star-celebration">✨ 🎖️ 🏆 🎖️ ✨</div>
-      <div class="badge-emblem-stage">
+      <div class="badge-emblem-stage" id="badgeUnlockEmblemStage">
         <div class="badge-sunburst"></div>
         <div class="badge-unlock-emblem" id="badgeModalIcon">🏅</div>
       </div>
@@ -365,6 +423,32 @@
       <button class="btn-fun btn-green" id="btnBadgeModalConfirm" style="width: 100%; font-size: 18px; padding: 14px; margin-top: 10px;">
         太棒啦，收入勋章馆！
       </button>
+    </div>
+  </div>
+
+  <!-- 3D 荣誉鉴赏台弹窗 (点击🔍放大旋转把玩勋章正反面) -->
+  <div class="modal-overlay" id="badgeInspectModal">
+    <div class="modal-content badge-inspect-card">
+      <div class="badge-inspect-pills">
+        <span class="badge-inspect-cat-pill" id="inspectBadgeCategory">🏰 围地竞技场</span>
+        <span class="badge-inspect-tier-pill" id="inspectBadgeTier">翠玉荣耀</span>
+      </div>
+      <div class="badge-emblem-stage inspect-stage" id="inspectEmblemStage">
+        <div class="badge-sunburst"></div>
+        <div class="badge-medallion-stage inspect-medallion-stage" id="inspectMedallionStage"></div>
+      </div>
+      <div class="badge-inspect-hint">👆 点一点大勋章，360° 立体旋转看正反面与星光特效！</div>
+      <h3 class="modal-title" id="inspectBadgeName" style="color: #2f3542; font-size: 23px; margin-top: 6px;">勋章名称</h3>
+      <p class="modal-desc" id="inspectBadgeDesc" style="font-size: 16px; color: #57606f; line-height: 1.55; margin-bottom: 10px;">勋章说明</p>
+      <div class="badge-inspect-meta" id="inspectBadgeMeta">进度信息</div>
+      <div class="badge-inspect-actions">
+        <button type="button" class="btn-fun btn-primary" id="btnInspectSpin">
+          <span>🌀</span> 再转一圈
+        </button>
+        <button type="button" class="btn-fun btn-green" id="btnCloseInspectModal">
+          <span>✅</span> 关闭鉴赏
+        </button>
+      </div>
     </div>
   </div>
 
@@ -451,11 +535,11 @@
   </div>
 
   <!-- 模块化脚本加载 -->
-  <script src="js/audio.js?v=181"></script>
-  <script src="js/voice.js?v=181"></script>
-  <script src="js/go-engine.js?v=181"></script>
-  <script src="js/puzzles.js?v=181"></script>
-  <script src="js/ai.js?v=181"></script>
-  <script src="js/app.js?v=181"></script>
+  <script src="js/audio.js?v=190"></script>
+  <script src="js/voice.js?v=190"></script>
+  <script src="js/go-engine.js?v=190"></script>
+  <script src="js/puzzles.js?v=190"></script>
+  <script src="js/ai.js?v=190"></script>
+  <script src="js/app.js?v=190"></script>
 </body>
 </html>

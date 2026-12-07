@@ -212,6 +212,82 @@ const SoundEffects = (() => {
       gain.connect(ctx.destination);
       osc.start(t);
       osc.stop(t + 0.05);
+    },
+
+    // 8. 勋章 3D 旋转金属旋鸣与星光和弦（纯 Web Audio 合成，零外部依赖）
+    playBadgeSpin(tier = 'emerald', combo = 1) {
+      if (muted) return;
+      initCtx();
+      if (!ctx) return;
+
+      const t = ctx.currentTime;
+      const pitchBoost = 1 + Math.min(Math.max(combo - 1, 0), 3) * 0.06;
+
+      // 第一层：硬币/金属旋鸣（triangle + sine 频率上扬）
+      const spinOsc1 = ctx.createOscillator();
+      const spinOsc2 = ctx.createOscillator();
+      const spinGain = ctx.createGain();
+      spinOsc1.type = 'triangle';
+      spinOsc2.type = 'sine';
+      spinOsc1.frequency.setValueAtTime(1100 * pitchBoost, t);
+      spinOsc1.frequency.exponentialRampToValueAtTime(1750 * pitchBoost, t + 0.18);
+      spinOsc2.frequency.setValueAtTime(1140 * pitchBoost, t);
+      spinOsc2.frequency.exponentialRampToValueAtTime(1820 * pitchBoost, t + 0.18);
+      spinGain.gain.setValueAtTime(0.22, t);
+      spinGain.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+      spinOsc1.connect(spinGain);
+      spinOsc2.connect(spinGain);
+      spinGain.connect(ctx.destination);
+      spinOsc1.start(t);
+      spinOsc2.start(t);
+      spinOsc1.stop(t + 0.19);
+      spinOsc2.stop(t + 0.19);
+
+      // 第二层：按稀有度与连击数递升的晶莹星光和弦
+      const tierKey = String(tier || 'emerald').replace('tier-', '');
+      const chordMap = {
+        emerald: [523.25, 659.25, 783.99],
+        sapphire: [587.33, 739.99, 880.00],
+        amethyst: [659.25, 830.61, 987.77, 1318.51],
+        legendary: [783.99, 987.77, 1174.66, 1567.98]
+      };
+      const notes = chordMap[tierKey] || chordMap.emerald;
+      notes.forEach((freq, idx) => {
+        setTimeout(() => {
+          if (!ctx || muted) return;
+          const nt = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq * pitchBoost, nt);
+          gain.gain.setValueAtTime(0.24, nt);
+          gain.gain.exponentialRampToValueAtTime(0.001, nt + 0.24);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(nt);
+          osc.stop(nt + 0.25);
+        }, idx * 55);
+      });
+    },
+
+    // 9. 未解锁勋章轻晃提示音（柔和短促双木音）
+    playBadgeLocked() {
+      if (muted) return;
+      initCtx();
+      if (!ctx) return;
+
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340, t);
+      osc.frequency.linearRampToValueAtTime(250, t + 0.14);
+      gain.gain.setValueAtTime(0.2, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.15);
     }
   };
 })();

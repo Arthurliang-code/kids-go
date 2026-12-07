@@ -26,17 +26,32 @@ const document = {
     return { 
       id,
       addEventListener: () => {}, 
-      style: {}, 
+      style: { setProperty: () => {} }, 
+      dataset: {},
       classList: { add: ()=>{}, remove: ()=>{}, toggle: ()=>{} },
       options: [{ dataset: { target: '5' } }],
       selectedIndex: 0,
       value: '9',
       appendChild: () => {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      setAttribute: () => {},
+      remove: () => {},
       getBoundingClientRect: () => ({ width: 500, height: 500, left: 0, top: 0 }),
       getContext: () => canvasCtx
     };
   },
-  createElement: (tag) => ({ tag, style: {}, classList: { add: ()=>{}, remove: ()=>{} }, appendChild: ()=>{} }),
+  createElement: (tag) => ({
+    tag,
+    style: { setProperty: () => {} },
+    dataset: {},
+    classList: { add: ()=>{}, remove: ()=>{}, toggle: ()=>{} },
+    appendChild: ()=>{},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    setAttribute: () => {},
+    remove: () => {}
+  }),
   querySelectorAll: () => []
 };
 

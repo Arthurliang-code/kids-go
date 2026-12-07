@@ -1,6 +1,6 @@
-// sw.js - Service Worker 离线缓存引擎（v18.1 极速激活、居中设置浮层与真机防误滑）
+// sw.js - Service Worker 离线缓存引擎（v19.0 围地竞技场4维勋章体系 + 3D旋转粒子特效）
 
-const CACHE_NAME = 'kids-go-v18-1-ipad-stable';
+const CACHE_NAME = 'kids-go-v19-0-arena-badges';
 
 const STATIC_ASSETS = [
   './',

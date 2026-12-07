@@ -112,8 +112,23 @@ document.addEventListener('DOMContentLoaded', () => {
   const badgeModalTitle = document.getElementById('badgeModalTitle');
   const badgeModalDesc = document.getElementById('badgeModalDesc');
   const btnBadgeModalConfirm = document.getElementById('btnBadgeModalConfirm');
+  const badgeUnlockEmblemStage = document.getElementById('badgeUnlockEmblemStage');
   const unlockedBadgesCount = document.getElementById('unlockedBadgesCount');
+  const unlockedArenaBadgesCount = document.getElementById('unlockedArenaBadgesCount');
+  const catArenaCount = document.getElementById('catArenaCount');
   const badgeProgressBar = document.getElementById('badgeProgressBar');
+  const badgeCategoryTabs = document.getElementById('badgeCategoryTabs');
+  const arenaSubFilterBar = document.getElementById('arenaSubFilterBar');
+  const btnGoTerritoryArena = document.getElementById('btnGoTerritoryArena');
+  const badgeInspectModal = document.getElementById('badgeInspectModal');
+  const inspectBadgeCategory = document.getElementById('inspectBadgeCategory');
+  const inspectBadgeTier = document.getElementById('inspectBadgeTier');
+  const inspectMedallionStage = document.getElementById('inspectMedallionStage');
+  const inspectBadgeName = document.getElementById('inspectBadgeName');
+  const inspectBadgeDesc = document.getElementById('inspectBadgeDesc');
+  const inspectBadgeMeta = document.getElementById('inspectBadgeMeta');
+  const btnInspectSpin = document.getElementById('btnInspectSpin');
+  const btnCloseInspectModal = document.getElementById('btnCloseInspectModal');
 
   // 语音播报视觉联动
   VoiceNarrator.setCallbacks(
@@ -142,6 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const modalTitle = document.getElementById('modalTitle');
   const modalDesc = document.getElementById('modalDesc');
   const btnModalAction = document.getElementById('btnModalAction');
+  const btnModalArenaBadges = document.getElementById('btnModalArenaBadges');
   const btnInstallGuide = document.getElementById('btnInstallGuide');
   const installGuideModal = document.getElementById('installGuideModal');
   const installGuideSteps = document.getElementById('installGuideSteps');
@@ -184,6 +200,15 @@ document.addEventListener('DOMContentLoaded', () => {
   let expandRingCoord = null;   // 🏰 筑城金印扩地光环坐标
   let minTerritoryDiff = 0;     // 记录对局中最大落后差值（用于判定逆风翻盘勋章）
   let activeReviewTab = 'mistakes'; // 'mistakes' | 'highlights' | 'turning'
+  let currentBadgeCategory = 'all'; // 'all' | 'arena' | 'weapons' | 'crowns' | 'special' | 'skills'
+  let currentArenaSubFilter = 'all'; // 'all' | 'plays' | 'wins' | 'margin' | 'think'
+  let playerTurnStartAt = null;
+  let pausedTurnElapsed = 0;
+  let matchThinkSeconds = 0;
+  let matchPlayerMoves = 0;
+  const badgeSpinCombos = new Map();
+  let pendingHighlightArenaBadgeId = null;
+  let currentInspectBadgeMeta = null;
 
   // 同步 body 模式类名（用于 iPad 一屏锁死防误滑与棋盘视觉 C 位最大化）
   function syncBodyModeClasses() {
@@ -255,6 +280,19 @@ document.addEventListener('DOMContentLoaded', () => {
     gamesWon: 0,
     territoryWins: 0,
     specialBadges: [],
+    territoryBadges: [],
+    territoryStats: {
+      gamesPlayed: 0,
+      wins: 0,
+      currentStreak: 0,
+      maxStreak: 0,
+      bestWinMargin: 0,
+      totalWinMargin: 0,
+      totalThinkSeconds: 0,
+      bestCalmAvgSec: 0,
+      bestCalmWinAvgSec: 0
+    },
+    badgeEarnedDates: {},
     reviewUsedCount: 0,
     dailyCompletedCount: 0,
     wrongCounts: {},
@@ -284,6 +322,33 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (e) {
     console.warn('读取本地记录失败', e);
   }
+
+  function ensureTerritoryStats() {
+    if (!Array.isArray(userProgress.territoryBadges)) userProgress.territoryBadges = [];
+    if (!userProgress.badgeEarnedDates || typeof userProgress.badgeEarnedDates !== 'object') {
+      userProgress.badgeEarnedDates = {};
+    }
+    const defaults = {
+      gamesPlayed: 0,
+      wins: 0,
+      currentStreak: 0,
+      maxStreak: 0,
+      bestWinMargin: 0,
+      totalWinMargin: 0,
+      totalThinkSeconds: 0,
+      bestCalmAvgSec: 0,
+      bestCalmWinAvgSec: 0
+    };
+    userProgress.territoryStats = Object.assign(defaults, userProgress.territoryStats || {});
+    // 老存档兼容迁移：继承已有的 territoryWins
+    if ((userProgress.territoryWins || 0) > userProgress.territoryStats.wins) {
+      userProgress.territoryStats.wins = userProgress.territoryWins;
+    }
+    if (userProgress.territoryStats.gamesPlayed < userProgress.territoryStats.wins) {
+      userProgress.territoryStats.gamesPlayed = userProgress.territoryStats.wins;
+    }
+  }
+  ensureTerritoryStats();
 
   function saveProgress() {
     try {
@@ -351,6 +416,315 @@ document.addEventListener('DOMContentLoaded', () => {
     { id: 'crown_5', name: '连环实战皇冠', icon: '⚡', range: [41, 50], desc: '通关 41~50 关全部连环实战' },
     { id: 'crown_6', name: '控盘大宗师皇冠', icon: '🗺️', range: [51, 60], desc: '通关 51~60 关控盘大局专题' }
   ];
+
+  // 🏰 围地竞技场专属勋章体系（4 大维度 × 4 阶递进 = 16 枚：下的盘数 / 胜利次数 / 胜的目数 / 思考时间）
+  const TERRITORY_ARENA_BADGES = [
+    // 1. 🎲 下的盘数
+    {
+      id: 'arena_play_1',
+      name: '初探庄园',
+      icon: '🌱',
+      dim: 'plays',
+      dimLabel: '🎲 下的盘数',
+      tier: 'tier-emerald',
+      backGlyph: '🌱',
+      desc: '在围地竞技场完成第 1 盘正式对局（不论胜负）',
+      getProgress: (s) => ({
+        current: Math.min(1, s.gamesPlayed),
+        target: 1,
+        text: `已下 ${Math.min(1, s.gamesPlayed)}/1 盘`,
+        ratio: Math.min(1, s.gamesPlayed / 1),
+        unlocked: s.gamesPlayed >= 1
+      })
+    },
+    {
+      id: 'arena_play_5',
+      name: '耕耘小农',
+      icon: '🏕️',
+      dim: 'plays',
+      dimLabel: '🎲 下的盘数',
+      tier: 'tier-sapphire',
+      backGlyph: '🏕️',
+      desc: '围地竞技场累计完成 5 盘对局，输赢都在攒经验！',
+      getProgress: (s) => ({
+        current: Math.min(5, s.gamesPlayed),
+        target: 5,
+        text: `已下 ${Math.min(5, s.gamesPlayed)}/5 盘`,
+        ratio: Math.min(1, s.gamesPlayed / 5),
+        unlocked: s.gamesPlayed >= 5
+      })
+    },
+    {
+      id: 'arena_play_15',
+      name: '沙场常客',
+      icon: '⚔️',
+      dim: 'plays',
+      dimLabel: '🎲 下的盘数',
+      tier: 'tier-amethyst',
+      backGlyph: '⚔️',
+      desc: '围地竞技场累计完成 15 盘对局，成为庄园常胜勇者',
+      getProgress: (s) => ({
+        current: Math.min(15, s.gamesPlayed),
+        target: 15,
+        text: `已下 ${Math.min(15, s.gamesPlayed)}/15 盘`,
+        ratio: Math.min(1, s.gamesPlayed / 15),
+        unlocked: s.gamesPlayed >= 15
+      })
+    },
+    {
+      id: 'arena_play_30',
+      name: '常驻棋魂',
+      icon: '🏛️',
+      dim: 'plays',
+      dimLabel: '🎲 下的盘数',
+      tier: 'tier-legendary',
+      backGlyph: '🏛️',
+      desc: '围地竞技场累计完成 30 盘对局，毅力铸就围棋大师',
+      getProgress: (s) => ({
+        current: Math.min(30, s.gamesPlayed),
+        target: 30,
+        text: `已下 ${Math.min(30, s.gamesPlayed)}/30 盘`,
+        ratio: Math.min(1, s.gamesPlayed / 30),
+        unlocked: s.gamesPlayed >= 30
+      })
+    },
+
+    // 2. 🏆 胜利次数
+    {
+      id: 'arena_win_1',
+      name: '首战告捷',
+      icon: '🥇',
+      dim: 'wins',
+      dimLabel: '🏆 胜利次数',
+      tier: 'tier-emerald',
+      backGlyph: '🥇',
+      desc: '在围地竞技场赢得第 1 场胜利，迈出封侯第一步！',
+      getProgress: (s) => ({
+        current: Math.min(1, s.wins),
+        target: 1,
+        text: `已胜 ${Math.min(1, s.wins)}/1 盘`,
+        ratio: Math.min(1, s.wins / 1),
+        unlocked: s.wins >= 1
+      })
+    },
+    {
+      id: 'arena_win_5',
+      name: '五城领主',
+      icon: '🎖️',
+      dim: 'wins',
+      dimLabel: '🏆 胜利次数',
+      tier: 'tier-sapphire',
+      backGlyph: '🎖️',
+      desc: '围地竞技场累计赢得 5 场胜利，领地版图不断扩张',
+      getProgress: (s) => ({
+        current: Math.min(5, s.wins),
+        target: 5,
+        text: `已胜 ${Math.min(5, s.wins)}/5 盘`,
+        ratio: Math.min(1, s.wins / 5),
+        unlocked: s.wins >= 5
+      })
+    },
+    {
+      id: 'arena_streak_3',
+      name: '三连捷报',
+      icon: '🔥',
+      dim: 'wins',
+      dimLabel: '🏆 胜利次数',
+      tier: 'tier-amethyst',
+      backGlyph: '🔥',
+      desc: '在围地竞技场达成 3 连胜，势如破竹无人可挡！',
+      getProgress: (s) => ({
+        current: Math.min(3, s.maxStreak),
+        target: 3,
+        text: `最高连胜 ${Math.min(3, s.maxStreak)}/3`,
+        ratio: Math.min(1, s.maxStreak / 3),
+        unlocked: s.maxStreak >= 3
+      })
+    },
+    {
+      id: 'arena_win_15',
+      name: '十五城霸主',
+      icon: '👑',
+      dim: 'wins',
+      dimLabel: '🏆 胜利次数',
+      tier: 'tier-legendary',
+      backGlyph: '👑',
+      desc: '围地竞技场累计赢得 15 场胜利，登顶庄园至高王座！',
+      getProgress: (s) => ({
+        current: Math.min(15, s.wins),
+        target: 15,
+        text: `已胜 ${Math.min(15, s.wins)}/15 盘`,
+        ratio: Math.min(1, s.wins / 15),
+        unlocked: s.wins >= 15
+      })
+    },
+
+    // 3. 📊 胜的目数
+    {
+      id: 'arena_margin_5',
+      name: '稳操胜券',
+      icon: '✨',
+      dim: 'margin',
+      dimLabel: '📊 胜的目数',
+      tier: 'tier-emerald',
+      backGlyph: '✨',
+      desc: '单局围地获胜且净胜对手 ≥ 5 目，稳扎稳打拿捏节奏',
+      getProgress: (s) => ({
+        current: Math.min(5, s.bestWinMargin),
+        target: 5,
+        text: `单局最高胜 ${Math.min(5, s.bestWinMargin)}/5 目`,
+        ratio: Math.min(1, s.bestWinMargin / 5),
+        unlocked: s.bestWinMargin >= 5
+      })
+    },
+    {
+      id: 'arena_margin_12',
+      name: '大获丰收',
+      icon: '🌾',
+      dim: 'margin',
+      dimLabel: '📊 胜的目数',
+      tier: 'tier-sapphire',
+      backGlyph: '🌾',
+      desc: '单局围地获胜且净胜对手 ≥ 12 目，满仓秋收大获全胜！',
+      getProgress: (s) => ({
+        current: Math.min(12, s.bestWinMargin),
+        target: 12,
+        text: `单局最高胜 ${Math.min(12, s.bestWinMargin)}/12 目`,
+        ratio: Math.min(1, s.bestWinMargin / 12),
+        unlocked: s.bestWinMargin >= 12
+      })
+    },
+    {
+      id: 'arena_margin_22',
+      name: '铜墙铁壁',
+      icon: '🛡️',
+      dim: 'margin',
+      dimLabel: '📊 胜的目数',
+      tier: 'tier-amethyst',
+      backGlyph: '🛡️',
+      desc: '单局围地获胜且净胜对手 ≥ 22 目，打造固若金汤的大庄园',
+      getProgress: (s) => ({
+        current: Math.min(22, s.bestWinMargin),
+        target: 22,
+        text: `单局最高胜 ${Math.min(22, s.bestWinMargin)}/22 目`,
+        ratio: Math.min(1, s.bestWinMargin / 22),
+        unlocked: s.bestWinMargin >= 22
+      })
+    },
+    {
+      id: 'arena_margin_sum_150',
+      name: '百目拓疆王',
+      icon: '🗺️',
+      dim: 'margin',
+      dimLabel: '📊 胜的目数',
+      tier: 'tier-legendary',
+      backGlyph: '🗺️',
+      desc: '围地获胜累计净胜总目数 ≥ 150 目，每胜一盘都在积攒大版图',
+      getProgress: (s) => ({
+        current: Math.min(150, s.totalWinMargin),
+        target: 150,
+        text: `累计净胜 ${Math.min(150, s.totalWinMargin)}/150 目`,
+        ratio: Math.min(1, s.totalWinMargin / 150),
+        unlocked: s.totalWinMargin >= 150
+      })
+    },
+
+    // 4. ⏱️ 思考时间
+    {
+      id: 'arena_think_calm',
+      name: '三思后行',
+      icon: '🧘',
+      dim: 'think',
+      dimLabel: '⏱️ 思考时间',
+      tier: 'tier-emerald',
+      backGlyph: '🧘',
+      desc: '单盘围地平均每手专注思考 ≥ 3 秒并完局，告别随手瞎点',
+      getProgress: (s) => ({
+        current: Number(Math.min(3, s.bestCalmAvgSec).toFixed(1)),
+        target: 3,
+        text: `最佳均手 ${Math.min(3, s.bestCalmAvgSec).toFixed(1)}/3.0 秒`,
+        ratio: Math.min(1, s.bestCalmAvgSec / 3),
+        unlocked: s.bestCalmAvgSec >= 3
+      })
+    },
+    {
+      id: 'arena_think_win',
+      name: '静思致胜',
+      icon: '🧠',
+      dim: 'think',
+      dimLabel: '⏱️ 思考时间',
+      tier: 'tier-sapphire',
+      backGlyph: '🧠',
+      desc: '单盘平均每手思考 ≥ 4 秒且赢得围地胜利，深思熟虑赢棋！',
+      getProgress: (s) => ({
+        current: Number(Math.min(4, s.bestCalmWinAvgSec).toFixed(1)),
+        target: 4,
+        text: `胜局均手 ${Math.min(4, s.bestCalmWinAvgSec).toFixed(1)}/4.0 秒`,
+        ratio: Math.min(1, s.bestCalmWinAvgSec / 4),
+        unlocked: s.bestCalmWinAvgSec >= 4
+      })
+    },
+    {
+      id: 'arena_think_15m',
+      name: '专注小棋手',
+      icon: '⏳',
+      dim: 'think',
+      dimLabel: '⏱️ 思考时间',
+      tier: 'tier-amethyst',
+      backGlyph: '⏳',
+      desc: '围地竞技场累计专注思考时长 ≥ 15 分钟，越思越聪明',
+      getProgress: (s) => {
+        const mins = Math.floor((s.totalThinkSeconds || 0) / 60);
+        return {
+          current: Math.min(15, mins),
+          target: 15,
+          text: `已专注 ${Math.min(15, mins)}/15 分钟`,
+          ratio: Math.min(1, (s.totalThinkSeconds || 0) / 900),
+          unlocked: (s.totalThinkSeconds || 0) >= 900
+        };
+      }
+    },
+    {
+      id: 'arena_think_60m',
+      name: '禅定大宗师',
+      icon: '🌌',
+      dim: 'think',
+      dimLabel: '⏱️ 思考时间',
+      tier: 'tier-legendary',
+      backGlyph: '🌌',
+      desc: '围地累计专注思考 ≥ 60 分钟且赢得 ≥ 5 胜，静气神算登峰造极',
+      getProgress: (s) => {
+        const mins = Math.floor((s.totalThinkSeconds || 0) / 60);
+        const timeRatio = Math.min(1, (s.totalThinkSeconds || 0) / 3600);
+        const winRatio = Math.min(1, (s.wins || 0) / 5);
+        return {
+          current: Math.min(60, mins),
+          target: 60,
+          text: `${Math.min(60, mins)}/60 分 · ${Math.min(5, s.wins || 0)}/5 胜`,
+          ratio: (timeRatio + winRatio) / 2,
+          unlocked: (s.totalThinkSeconds || 0) >= 3600 && (s.wins || 0) >= 5
+        };
+      }
+    }
+  ];
+  if (typeof window !== 'undefined') {
+    window.TERRITORY_ARENA_BADGES = TERRITORY_ARENA_BADGES;
+  }
+
+  // 根据历史迁移的统计数据回填已达标的基础围地勋章
+  function syncMigratedArenaBadges() {
+    ensureTerritoryStats();
+    const s = userProgress.territoryStats;
+    TERRITORY_ARENA_BADGES.forEach(b => {
+      if (b.getProgress(s).unlocked && !userProgress.territoryBadges.includes(b.id)) {
+        userProgress.territoryBadges.push(b.id);
+        if (!userProgress.badgeEarnedDates[b.id]) {
+          userProgress.badgeEarnedDates[b.id] = getTodayDateKey();
+        }
+      }
+    });
+  }
+  syncMigratedArenaBadges();
 
   // 六大庄园实战趣味挑战勋章
   const SPECIAL_BADGE_DEFINITIONS = [
@@ -443,6 +817,337 @@ document.addEventListener('DOMContentLoaded', () => {
       return true;
     }
     return false;
+  }
+
+  // 后台静默思考计时器（零压迫感、切后台自动暂停、单手上限45秒防挂机）
+  function resetPlayerThinkTimer() {
+    playerTurnStartAt = null;
+    pausedTurnElapsed = 0;
+    matchThinkSeconds = 0;
+    matchPlayerMoves = 0;
+  }
+
+  function startPlayerThinkTimer() {
+    if (currentMode !== 'match' || isCaptureGameMode || isReviewMode) return;
+    pausedTurnElapsed = 0;
+    playerTurnStartAt = Date.now();
+  }
+
+  function pausePlayerThinkTimer() {
+    if (playerTurnStartAt !== null) {
+      pausedTurnElapsed += Date.now() - playerTurnStartAt;
+      playerTurnStartAt = null;
+    }
+  }
+
+  function resumePlayerThinkTimer() {
+    if (currentMode === 'match' && !isCaptureGameMode && !isReviewMode && engine.turn === BLACK && !isAITurn && playerTurnStartAt === null) {
+      playerTurnStartAt = Date.now();
+    }
+  }
+
+  function recordPlayerThinkMove() {
+    if (isCaptureGameMode) return;
+    let rawMs = pausedTurnElapsed;
+    if (playerTurnStartAt !== null) {
+      rawMs += Date.now() - playerTurnStartAt;
+    }
+    const clampedSec = Math.min(45, Math.max(0.5, rawMs / 1000));
+    matchThinkSeconds += clampedSec;
+    matchPlayerMoves += 1;
+    playerTurnStartAt = null;
+    pausedTurnElapsed = 0;
+  }
+
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        pausePlayerThinkTimer();
+      } else {
+        resumePlayerThinkTimer();
+      }
+    });
+  }
+
+  // 从未解锁的围地竞技场勋章中找出进度最接近（ratio 最高）的一枚作为激励钩子
+  function getNextArenaBadgeHint() {
+    ensureTerritoryStats();
+    const s = userProgress.territoryStats;
+    const lockedList = TERRITORY_ARENA_BADGES.filter(b => !userProgress.territoryBadges.includes(b.id));
+    if (lockedList.length === 0) {
+      return '🏆 恭喜！你已集齐全部 16 枚围地竞技场专属勋章，堪称庄园无双大元帅！';
+    }
+    const candidates = lockedList.map(b => ({ badge: b, prog: b.getProgress(s) }));
+    candidates.sort((a, b) => b.prog.ratio - a.prog.ratio);
+    const best = candidates[0];
+    return `🎯 下一枚勋章触手可及：【${best.badge.icon} ${best.badge.name}】（${best.prog.text}）`;
+  }
+
+  // 围地竞技场终局四维结算（下的盘数 / 胜利次数 / 胜的目数 / 思考时间）
+  function evaluateTerritoryArenaMatch(playerWon, finalEst, isEarlySettlement = false) {
+    ensureTerritoryStats();
+    const totalPlies = matchMoveLog.length;
+    const isValidArenaGame = !isEarlySettlement || totalPlies >= 10;
+
+    if (!isValidArenaGame) {
+      return {
+        counted: false,
+        newlyEarned: [],
+        reportText: `\n💡 本局共 ${totalPlies} 手（提前结算满 10 手即可计入【围地竞技场】盘数、胜目与思考勋章）`
+      };
+    }
+
+    const s = userProgress.territoryStats;
+    const diffMargin = finalEst ? Math.max(0, finalEst.blackScore - finalEst.whiteScore) : 0;
+    const avgThinkSec = matchPlayerMoves > 0 ? matchThinkSeconds / matchPlayerMoves : 0;
+    const matchMinsText = matchThinkSeconds >= 60
+      ? `${Math.floor(matchThinkSeconds / 60)}分${Math.round(matchThinkSeconds % 60)}秒`
+      : `${Math.round(matchThinkSeconds)}秒`;
+
+    s.gamesPlayed += 1;
+    s.totalThinkSeconds += Math.round(matchThinkSeconds);
+    if (avgThinkSec > s.bestCalmAvgSec) s.bestCalmAvgSec = Number(avgThinkSec.toFixed(1));
+
+    if (playerWon) {
+      s.wins += 1;
+      s.currentStreak += 1;
+      if (s.currentStreak > s.maxStreak) s.maxStreak = s.currentStreak;
+      if (diffMargin > s.bestWinMargin) s.bestWinMargin = diffMargin;
+      s.totalWinMargin += diffMargin;
+      if (avgThinkSec > s.bestCalmWinAvgSec) s.bestCalmWinAvgSec = Number(avgThinkSec.toFixed(1));
+    } else {
+      s.currentStreak = 0;
+    }
+
+    const newlyEarned = [];
+    const todayKey = getTodayDateKey();
+    TERRITORY_ARENA_BADGES.forEach(b => {
+      if (!userProgress.territoryBadges.includes(b.id) && b.getProgress(s).unlocked) {
+        userProgress.territoryBadges.push(b.id);
+        userProgress.badgeEarnedDates[b.id] = todayKey;
+        userProgress.stars += 5;
+        newlyEarned.push(b);
+      }
+    });
+
+    const nextHint = getNextArenaBadgeHint();
+    const scoreSummary = playerWon
+      ? `净胜 +${diffMargin} 目`
+      : `我方 ${finalEst ? finalEst.blackScore : 0} 目`;
+    const reportLines = [
+      `📊 围地四维战报：第 ${s.gamesPlayed} 盘 ｜ ${scoreSummary} ｜ 专注思考 ${matchMinsText}（均手 ${avgThinkSec.toFixed(1)}秒）`
+    ];
+    if (newlyEarned.length > 0) {
+      reportLines.push(`🎖️ 解锁围地竞技场勋章：${newlyEarned.map(b => `${b.icon} ${b.name}`).join('、')}！`);
+    }
+    reportLines.push(nextHint);
+
+    return {
+      counted: true,
+      newlyEarned,
+      reportText: `\n${reportLines.join('\n')}`
+    };
+  }
+
+  // 构建真 3D 双面立体勋章圆盾 HTML
+  function build3DMedallionHTML({ icon, unlocked, backGlyph = '★', backTag = '围棋荣耀' }) {
+    return `
+      <div class="badge-medallion-stage">
+        <div class="badge-medallion-3d">
+          <div class="badge-face badge-face-front">
+            <div class="badge-icon">${icon}</div>
+            <div class="badge-foil-sweep"></div>
+          </div>
+          <div class="badge-face badge-face-back">
+            <span class="badge-back-glyph">${backGlyph || icon}</span>
+            <span class="badge-back-tag">${backTag}</span>
+          </div>
+        </div>
+        ${unlocked ? '' : '<span class="badge-lock-tag">🔒</span>'}
+      </div>
+    `;
+  }
+
+  // 生成扩散冲击波光环与星光粒子爆裂效果（纯本地轻量化 DOM 动画，860ms 自动清理）
+  function spawnBadgeParticles(stageEl, tierClass = 'tier-emerald', combo = 1, isLarge = false) {
+    if (!stageEl || typeof document.createElement !== 'function') return;
+
+    if (typeof stageEl.querySelectorAll === 'function') {
+      stageEl.querySelectorAll('.badge-shockwave-ring, .badge-spark-particle').forEach(node => {
+        if (typeof node.remove === 'function') node.remove();
+      });
+    }
+
+    const ring1 = document.createElement('span');
+    ring1.className = 'badge-shockwave-ring';
+    const ring2 = document.createElement('span');
+    ring2.className = 'badge-shockwave-ring ring-secondary';
+    stageEl.appendChild(ring1);
+    stageEl.appendChild(ring2);
+
+    const paletteMap = {
+      'tier-emerald': ['#2ed573', '#ffd32a', '#7bed9f', '#ffffff'],
+      'tier-sapphire': ['#1e90ff', '#70a1ff', '#00d2d3', '#ffffff'],
+      'tier-amethyst': ['#9b59b6', '#ff6b81', '#d980fa', '#ffd32a'],
+      'tier-legendary': ['#ffd32a', '#ff9f43', '#ff6b81', '#2ed573']
+    };
+    const colors = paletteMap[tierClass] || paletteMap['tier-emerald'];
+    const symbols = ['✦', '★', '●', '✧'];
+    const count = (isLarge ? 16 : 10) + Math.min(Math.max(combo - 1, 0), 2) * 3;
+    const minR = isLarge ? 68 : 42;
+    const maxR = isLarge ? 118 : 74;
+
+    const spawned = [ring1, ring2];
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('span');
+      p.className = 'badge-spark-particle';
+      p.textContent = symbols[i % symbols.length];
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+      const dist = minR + Math.random() * (maxR - minR);
+      const tx = Math.round(Math.cos(angle) * dist);
+      const ty = Math.round(Math.sin(angle) * dist);
+      const rot = Math.round(120 + Math.random() * 240);
+      if (p.style && typeof p.style.setProperty === 'function') {
+        p.style.setProperty('--tx', `${tx}px`);
+        p.style.setProperty('--ty', `${ty}px`);
+        p.style.setProperty('--rot', `${rot}deg`);
+        p.style.setProperty('--p-color', colors[i % colors.length]);
+      }
+      stageEl.appendChild(p);
+      spawned.push(p);
+    }
+
+    setTimeout(() => {
+      spawned.forEach(node => {
+        if (node && typeof node.remove === 'function') node.remove();
+      });
+    }, 860);
+  }
+
+  // 触发 3D 双面勋章点击旋转（已解锁连击超级旋风 / 未解锁轻柔晃动）
+  function triggerBadgeSpin(stageEl, { unlocked = false, tierClass = 'tier-emerald', comboKey = 'default', isLarge = false } = {}) {
+    if (!stageEl || !stageEl.classList) return;
+
+    if (!unlocked) {
+      stageEl.classList.remove('is-locked-shake');
+      void stageEl.offsetWidth;
+      stageEl.classList.add('is-locked-shake');
+      if (typeof SoundEffects.playBadgeLocked === 'function') {
+        SoundEffects.playBadgeLocked();
+      }
+      setTimeout(() => {
+        if (stageEl.classList) stageEl.classList.remove('is-locked-shake');
+      }, 520);
+      return;
+    }
+
+    const now = Date.now();
+    const prev = badgeSpinCombos.get(comboKey);
+    const combo = prev && (now - prev.time < 1400) ? Math.min(prev.combo + 1, 3) : 1;
+    badgeSpinCombos.set(comboKey, { combo, time: now });
+
+    stageEl.classList.remove('is-spinning', 'is-super-spinning');
+    void stageEl.offsetWidth;
+    const spinClass = combo >= 2 ? 'is-super-spinning' : 'is-spinning';
+    stageEl.classList.add(spinClass);
+
+    spawnBadgeParticles(stageEl, tierClass, combo, isLarge);
+    if (typeof SoundEffects.playBadgeSpin === 'function') {
+      SoundEffects.playBadgeSpin(tierClass, combo);
+    }
+
+    setTimeout(() => {
+      if (stageEl.classList) {
+        stageEl.classList.remove('is-spinning', 'is-super-spinning');
+      }
+    }, 990);
+  }
+
+  // 打开 3D 荣誉鉴赏台弹窗
+  function openBadgeInspectModal(meta) {
+    if (!badgeInspectModal || !meta) return;
+    currentInspectBadgeMeta = meta;
+    const tierNames = {
+      'tier-emerald': '翠玉荣耀',
+      'tier-sapphire': '曜蓝荣耀',
+      'tier-amethyst': '紫金荣耀',
+      'tier-legendary': '传奇至尊'
+    };
+    if (inspectBadgeCategory) inspectBadgeCategory.textContent = meta.categoryLabel || '🏅 荣誉勋章';
+    if (inspectBadgeTier) inspectBadgeTier.textContent = meta.unlocked ? (tierNames[meta.tierClass] || '已点亮') : '🔒 待点亮';
+    if (inspectBadgeName) inspectBadgeName.textContent = `${meta.icon} ${meta.name}`;
+    if (inspectBadgeDesc) inspectBadgeDesc.textContent = meta.desc || '';
+    if (inspectBadgeMeta) {
+      const earnedDate = userProgress.badgeEarnedDates && userProgress.badgeEarnedDates[meta.comboKey];
+      inspectBadgeMeta.textContent = meta.unlocked
+        ? (earnedDate ? `✨ 点亮于 ${earnedDate} · 点击上方大勋章可无限 3D 旋转！` : '✨ 已点亮荣誉 · 点击上方大勋章可无限 3D 旋转！')
+        : `🎯 解锁条件：${meta.progressText || meta.desc}`;
+    }
+
+    if (inspectMedallionStage) {
+      inspectMedallionStage.className = `badge-medallion-stage inspect-medallion-stage ${meta.unlocked ? `unlocked ${meta.tierClass || 'tier-emerald'}` : ''}`;
+      inspectMedallionStage.innerHTML = `
+        <div class="badge-medallion-3d">
+          <div class="badge-face badge-face-front" style="${meta.unlocked ? '' : 'filter: grayscale(85%); opacity: 0.7;'}">
+            <div class="badge-icon">${meta.icon}</div>
+            <div class="badge-foil-sweep"></div>
+          </div>
+          <div class="badge-face badge-face-back">
+            <span class="badge-back-glyph">${meta.backGlyph || meta.icon}</span>
+            <span class="badge-back-tag">${meta.backTag || '围棋荣耀'}</span>
+          </div>
+        </div>
+        ${meta.unlocked ? '' : '<span class="badge-lock-tag">🔒</span>'}
+      `;
+      // 鉴赏台内部允许随时旋转欣赏正反面立体工艺
+      inspectMedallionStage.onclick = () => {
+        triggerBadgeSpin(inspectMedallionStage, {
+          unlocked: true,
+          tierClass: meta.tierClass || 'tier-legendary',
+          comboKey: `inspect_${meta.comboKey}`,
+          isLarge: true
+        });
+      };
+    }
+
+    badgeInspectModal.classList.add('show');
+    if (inspectMedallionStage) {
+      setTimeout(() => {
+        triggerBadgeSpin(inspectMedallionStage, {
+          unlocked: true,
+          tierClass: meta.tierClass || 'tier-legendary',
+          comboKey: `inspect_open_${meta.comboKey}`,
+          isLarge: true
+        });
+      }, 120);
+    }
+  }
+
+  // 为任意勋章卡片绑定点击 3D 旋转 + 右上角 🔍 鉴赏台交互
+  function attachBadgeCardInteraction(card, meta) {
+    if (!card) return;
+    if (typeof document.createElement === 'function') {
+      const inspectBtn = document.createElement('button');
+      inspectBtn.type = 'button';
+      inspectBtn.className = 'badge-inspect-btn';
+      inspectBtn.title = '3D 放大鉴赏';
+      inspectBtn.textContent = '🔍';
+      inspectBtn.onclick = (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        SoundEffects.playClick();
+        openBadgeInspectModal(meta);
+      };
+      card.appendChild(inspectBtn);
+    }
+
+    card.onclick = () => {
+      const stageEl = typeof card.querySelector === 'function' ? card.querySelector('.badge-medallion-stage') : null;
+      triggerBadgeSpin(stageEl, {
+        unlocked: !!meta.unlocked,
+        tierClass: meta.tierClass || 'tier-emerald',
+        comboKey: meta.comboKey || meta.name
+      });
+    };
   }
 
   function getPlayerRankTitle() {
@@ -1642,6 +2347,15 @@ document.addEventListener('DOMContentLoaded', () => {
       badgeModalDesc.innerHTML = `太棒啦！你成功攻克了<strong>${puzzle.title}</strong>！<br><span style="color:#d35400;font-weight:800;">【${puzzle.badge}】专属荣誉勋章已在勋章馆中璀璨点亮！</span><br><br><span style="color:#747d8c;font-size:14px;line-height:1.5;">${puzzle.explain}</span>`;
     }
     badgeModal.classList.add('show');
+    if (badgeUnlockEmblemStage) {
+      spawnBadgeParticles(badgeUnlockEmblemStage, 'tier-legendary', 2, true);
+      badgeUnlockEmblemStage.onclick = () => {
+        spawnBadgeParticles(badgeUnlockEmblemStage, 'tier-legendary', 2, true);
+        if (typeof SoundEffects.playBadgeSpin === 'function') {
+          SoundEffects.playBadgeSpin('tier-legendary', 2);
+        }
+      };
+    }
     if (btnBadgeModalConfirm) {
       btnBadgeModalConfirm.onclick = () => {
         SoundEffects.playClick();
@@ -1806,6 +2520,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     telescopeHotspots = [];
     expandRingCoord = null;
+    recordPlayerThinkMove();
     const prevEst = prevEngine.estimateTerritory();
     const curEst = engine.estimateTerritory();
     const prevDiff = prevEst.blackScore - prevEst.whiteScore;
@@ -1883,7 +2598,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (turnBannerText) turnBannerText.textContent = "对手停一手 (Pass)，轮到你落子";
       isAITurn = false;
       drawBoard();
-      checkGameEnd();
+      if (!checkGameEnd()) {
+        startPlayerThinkTimer();
+      }
       return;
     }
 
@@ -1919,7 +2636,9 @@ document.addEventListener('DOMContentLoaded', () => {
     isAITurn = false;
     updateScoreDisplay();
     drawBoard();
-    checkGameEnd();
+    if (!checkGameEnd()) {
+      startPlayerThinkTimer();
+    }
   }
 
   // 胜负判定与自适应等级调整
@@ -1965,15 +2684,27 @@ document.addEventListener('DOMContentLoaded', () => {
     return false;
   }
 
-  function handleGameOver(playerWon, reason) {
+  function handleGameOver(playerWon, reason, opts = {}) {
+    pausePlayerThinkTimer();
     const result = ai.recordGameResult(playerWon);
+    const finalEst = !isCaptureGameMode ? engine.estimateTerritory() : null;
+    const arenaEval = !isCaptureGameMode
+      ? evaluateTerritoryArenaMatch(playerWon, finalEst, !!opts.isEarlySettlement)
+      : { counted: false, newlyEarned: [], reportText: '' };
+
+    const openEarnedArenaBadges = arenaEval.newlyEarned.length > 0
+      ? () => {
+          pendingHighlightArenaBadgeId = arenaEval.newlyEarned[arenaEval.newlyEarned.length - 1].id;
+          currentBadgeCategory = 'arena';
+          tabBadges.click();
+        }
+      : null;
 
     if (playerWon) {
       userProgress.gamesWon++;
       let extraNotice = '';
       if (!isCaptureGameMode) {
         userProgress.territoryWins = (userProgress.territoryWins || 0) + 1;
-        const finalEst = engine.estimateTerritory();
         const newlyEarned = [];
         if (engine.capturedStones[WHITE] <= 1 && awardSpecialBadge('不战而胜')) newlyEarned.push('🕊️ 不战而胜');
         if (finalEst.blackScore >= 25 && awardSpecialBadge('庄园大丰收')) newlyEarned.push('🌾 庄园大丰收');
@@ -1984,6 +2715,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       saveProgress();
       renderMatchWeaponsBar();
+      renderBadges();
       if (result.promoted) {
         SoundEffects.playLevelUp();
         if (VoiceNarrator.isEnabled()) {
@@ -1991,7 +2723,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         showVictoryModal({
           title: "🎉 恭喜晋级新段位！",
-          desc: `连胜晋级！你成功晋升到了【${result.newRank.name}】！\n解锁了新对手【${result.newRank.animal}】！${extraNotice}`,
+          desc: `连胜晋级！你成功晋升到了【${result.newRank.name}】！\n解锁了新对手【${result.newRank.animal}】！${extraNotice}${arenaEval.reportText}`,
           actionText: "挑战新对手",
           onAction: () => {
             if (selectOpponentRank) selectOpponentRank.value = String(ai.currentRankIndex);
@@ -1999,7 +2731,9 @@ document.addEventListener('DOMContentLoaded', () => {
             initMatchView();
           },
           secondaryText: matchMoveLog.length >= 2 ? "📋 查看全盘复盘报告与讲解" : null,
-          onSecondary: () => startMatchReview()
+          onSecondary: () => startMatchReview(),
+          arenaBadgesText: openEarnedArenaBadges ? `✨ 旋转欣赏新勋章 (${arenaEval.newlyEarned.length}枚)` : null,
+          onArenaBadges: openEarnedArenaBadges
         });
       } else {
         SoundEffects.playSuccess();
@@ -2008,16 +2742,20 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         showVictoryModal({
           title: "🏆 对局大获全胜！",
-          desc: `太棒啦！${reason}${extraNotice}\n全盘妙招与可改进点已生成复盘报告，点击下方即可查看讲解！`,
+          desc: `太棒啦！${reason}${extraNotice}${arenaEval.reportText}\n全盘妙招与可改进点已生成复盘报告，点击下方即可查看讲解！`,
           actionText: "再来一局",
           onAction: () => {
             resetMatch();
           },
           secondaryText: matchMoveLog.length >= 2 ? "📋 查看全盘复盘报告与讲解" : null,
-          onSecondary: () => startMatchReview()
+          onSecondary: () => startMatchReview(),
+          arenaBadgesText: openEarnedArenaBadges ? `✨ 旋转欣赏新勋章 (${arenaEval.newlyEarned.length}枚)` : null,
+          onArenaBadges: openEarnedArenaBadges
         });
       }
     } else {
+      saveProgress();
+      renderBadges();
       SoundEffects.playGentleError();
       const hintText = "差一点点就赢啦！点击下方复盘报告，看看有哪些妙招和可以改进的地方吧！";
       if (VoiceNarrator.isEnabled()) {
@@ -2025,13 +2763,15 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       showVictoryModal({
         title: "🌿 棋艺切磋完成",
-        desc: `${reason}\n${hintText}`,
+        desc: `${reason}${arenaEval.reportText}\n${hintText}`,
         actionText: "重新挑战",
         onAction: () => {
           resetMatch();
         },
         secondaryText: matchMoveLog.length >= 2 ? "📋 查看全盘复盘报告与讲解" : null,
-        onSecondary: () => startMatchReview()
+        onSecondary: () => startMatchReview(),
+        arenaBadgesText: openEarnedArenaBadges ? `✨ 旋转欣赏新勋章 (${arenaEval.newlyEarned.length}枚)` : null,
+        onArenaBadges: openEarnedArenaBadges
       });
     }
 
@@ -2085,7 +2825,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function showVictoryModal({ title, desc, actionText, onAction, secondaryText = null, onSecondary = null }) {
+  function showVictoryModal({ title, desc, actionText, onAction, secondaryText = null, onSecondary = null, arenaBadgesText = null, onArenaBadges = null }) {
     modalTitle.textContent = title;
     modalDesc.innerText = desc;
     btnModalAction.textContent = actionText;
@@ -2103,6 +2843,18 @@ document.addEventListener('DOMContentLoaded', () => {
         };
       } else {
         btnModalSecondary.style.display = 'none';
+      }
+    }
+    if (btnModalArenaBadges) {
+      if (arenaBadgesText && onArenaBadges) {
+        btnModalArenaBadges.textContent = arenaBadgesText;
+        btnModalArenaBadges.style.display = 'block';
+        btnModalArenaBadges.onclick = () => {
+          victoryModal.classList.remove('show');
+          onArenaBadges();
+        };
+      } else {
+        btnModalArenaBadges.style.display = 'none';
       }
     }
     victoryModal.classList.add('show');
@@ -2663,9 +3415,27 @@ document.addEventListener('DOMContentLoaded', () => {
     { name: "全盘大元帅", icon: "🗺️", desc: "通关全部60关控盘大局加冕" }
   ];
 
-  // 渲染荣誉徽章馆（立体珐琅奖章 + 庄园法宝装备栏 + 六大专题皇冠 + 实战趣味勋章）
+  // 同步勋章馆分类显示状态
+  function syncBadgeCategoryVisibility() {
+    if (badgeCategoryTabs && typeof badgeCategoryTabs.querySelectorAll === 'function') {
+      badgeCategoryTabs.querySelectorAll('.badge-cat-tab').forEach(btn => {
+        const cat = btn.dataset ? btn.dataset.cat : '';
+        if (btn.classList) btn.classList.toggle('active', cat === currentBadgeCategory);
+      });
+    }
+    if (typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('[data-badge-section]').forEach(sec => {
+        const secName = sec.dataset ? sec.dataset.badgeSection : '';
+        sec.style.display = (currentBadgeCategory === 'all' || secName === currentBadgeCategory) ? '' : 'none';
+      });
+    }
+  }
+
+  // 渲染荣誉徽章馆（围地竞技场 4 维 16 枚 + 真 3D 双面立体勋章 + 庄园法宝 + 六大专题皇冠 + 趣味挑战 + 60 关技能）
   function renderBadges() {
+    ensureTerritoryStats();
     const badgeGrid = document.getElementById('badgeGrid');
+    const arenaGrid = document.getElementById('territoryArenaBadgesGrid');
     const weaponsGrid = document.getElementById('weaponsLoadoutGrid');
     const crownsGrid = document.getElementById('crownsGrid');
     const specialGrid = document.getElementById('specialBadgesGrid');
@@ -2676,12 +3446,100 @@ document.addEventListener('DOMContentLoaded', () => {
     if (unlockedBadgesCount) {
       unlockedBadgesCount.textContent = unlockedCount;
     }
+    const arenaUnlockedCount = userProgress.territoryBadges.length;
+    if (unlockedArenaBadgesCount) {
+      unlockedArenaBadgesCount.textContent = arenaUnlockedCount;
+    }
+    if (catArenaCount) {
+      catArenaCount.textContent = `${arenaUnlockedCount}/${TERRITORY_ARENA_BADGES.length}`;
+    }
     if (rankTitleEl) {
       rankTitleEl.textContent = getPlayerRankTitle();
     }
     if (badgeProgressBar) {
       const pct = Math.min(100, Math.round((unlockedCount / BADGE_DEFINITIONS.length) * 100));
       badgeProgressBar.style.width = `${pct}%`;
+    }
+
+    // 0. 围地竞技场战绩看板与 4 维 16 枚专属勋章
+    const tStats = userProgress.territoryStats;
+    const statPlaysEl = document.getElementById('arenaStatPlays');
+    const statWinsEl = document.getElementById('arenaStatWins');
+    const statMarginEl = document.getElementById('arenaStatMargin');
+    const statThinkEl = document.getElementById('arenaStatThink');
+    const nextTargetBar = document.getElementById('arenaNextTargetBar');
+
+    if (statPlaysEl) statPlaysEl.textContent = `${tStats.gamesPlayed} 盘`;
+    if (statWinsEl) statWinsEl.textContent = `${tStats.wins} 胜 / 最高连胜 ${tStats.maxStreak}`;
+    if (statMarginEl) statMarginEl.textContent = `累计 ${tStats.totalWinMargin} 目 / 最高 ${tStats.bestWinMargin}`;
+    if (statThinkEl) {
+      const totalMins = Math.floor((tStats.totalThinkSeconds || 0) / 60);
+      const remSecs = (tStats.totalThinkSeconds || 0) % 60;
+      statThinkEl.textContent = totalMins > 0 ? `${totalMins} 分 ${remSecs} 秒` : `${remSecs} 秒`;
+    }
+    if (nextTargetBar) {
+      nextTargetBar.textContent = getNextArenaBadgeHint();
+    }
+
+    if (arenaSubFilterBar && typeof arenaSubFilterBar.querySelectorAll === 'function') {
+      arenaSubFilterBar.querySelectorAll('.arena-sub-pill').forEach(btn => {
+        const dim = btn.dataset ? btn.dataset.dim : '';
+        if (btn.classList) btn.classList.toggle('active', dim === currentArenaSubFilter);
+      });
+    }
+
+    let highlightCardEl = null;
+    if (arenaGrid) {
+      arenaGrid.innerHTML = '';
+      const filteredArenaBadges = currentArenaSubFilter === 'all'
+        ? TERRITORY_ARENA_BADGES
+        : TERRITORY_ARENA_BADGES.filter(b => b.dim === currentArenaSubFilter);
+
+      filteredArenaBadges.forEach(b => {
+        const prog = b.getProgress(tStats);
+        const unlocked = userProgress.territoryBadges.includes(b.id) || prog.unlocked;
+        if (unlocked && !userProgress.territoryBadges.includes(b.id)) {
+          userProgress.territoryBadges.push(b.id);
+        }
+        const pct = Math.min(100, Math.round(prog.ratio * 100));
+        const card = document.createElement('div');
+        card.className = `badge-item arena-badge-card ${unlocked ? `unlocked ${b.tier}` : ''}`;
+        if (card.dataset) card.dataset.badgeId = b.id;
+        card.innerHTML = `
+          <div class="arena-dim-tag dim-${b.dim}">${b.dimLabel}</div>
+          ${build3DMedallionHTML({
+            icon: b.icon,
+            unlocked,
+            backGlyph: b.backGlyph || b.icon,
+            backTag: '围地竞技'
+          })}
+          <div class="badge-name">${b.name}</div>
+          <div class="badge-ribbon">${unlocked ? '围地荣耀 ★' : '挑战中'}</div>
+          <div class="badge-status">${b.desc}</div>
+          <div class="arena-card-progress">
+            <div class="arena-card-progress-track">
+              <div class="arena-card-progress-fill" style="width: ${unlocked ? 100 : pct}%;"></div>
+            </div>
+            <div class="arena-card-progress-text">${unlocked ? '✨ 已点亮（点我旋转）' : prog.text}</div>
+          </div>
+        `;
+        attachBadgeCardInteraction(card, {
+          comboKey: b.id,
+          name: b.name,
+          icon: b.icon,
+          unlocked,
+          tierClass: b.tier,
+          categoryLabel: `🏰 围地竞技场 · ${b.dimLabel}`,
+          desc: b.desc,
+          progressText: prog.text,
+          backGlyph: b.backGlyph || b.icon,
+          backTag: '围地竞技'
+        });
+        if (pendingHighlightArenaBadgeId && b.id === pendingHighlightArenaBadgeId) {
+          highlightCardEl = { card, badge: b };
+        }
+        arenaGrid.appendChild(card);
+      });
     }
 
     // 1. 庄园法宝装备栏
@@ -2692,20 +3550,35 @@ document.addEventListener('DOMContentLoaded', () => {
         const card = document.createElement('div');
         card.className = `weapon-card ${unlocked ? 'unlocked' : ''}`;
         card.innerHTML = `
-          <div class="badge-medallion">
-            <div class="badge-icon">${w.icon}</div>
-            ${unlocked ? '' : '<span class="badge-lock-tag">🔒</span>'}
-          </div>
+          ${build3DMedallionHTML({
+            icon: w.icon,
+            unlocked,
+            backGlyph: w.icon,
+            backTag: '庄园法宝'
+          })}
           <div class="badge-name">${w.name}</div>
           <div class="badge-status" style="color:${unlocked ? '#d35400' : '#747d8c'};">${unlocked ? '✨ 已装备生效' : w.unlockDesc}</div>
           <div style="font-size:12px;color:#57606f;margin-top:4px;line-height:1.35;">${w.desc}</div>
         `;
+        attachBadgeCardInteraction(card, {
+          comboKey: `weapon_${w.id}`,
+          name: w.name,
+          icon: w.icon,
+          unlocked,
+          tierClass: 'tier-legendary',
+          categoryLabel: '🎒 庄园法宝',
+          desc: w.desc,
+          progressText: w.unlockDesc,
+          backGlyph: w.icon,
+          backTag: '庄园法宝'
+        });
         if (!unlocked && typeof w.targetPuzzleIdx === 'number') {
           const goBtn = document.createElement('button');
           goBtn.type = 'button';
           goBtn.className = 'weapon-go-btn';
           goBtn.textContent = '👉 去闯关解锁';
-          goBtn.onclick = () => {
+          goBtn.onclick = (e) => {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
             SoundEffects.playClick();
             tabAcademy.click();
             loadPuzzle(w.targetPuzzleIdx, true);
@@ -2727,14 +3600,28 @@ document.addEventListener('DOMContentLoaded', () => {
         const card = document.createElement('div');
         card.className = `crown-card ${unlocked ? 'unlocked' : ''}`;
         card.innerHTML = `
-          <div class="badge-medallion">
-            <div class="badge-icon">${c.icon}</div>
-            ${unlocked ? '' : '<span class="badge-lock-tag">🔒</span>'}
-          </div>
+          ${build3DMedallionHTML({
+            icon: c.icon,
+            unlocked,
+            backGlyph: '👑',
+            backTag: '毕业皇冠'
+          })}
           <div class="badge-name">${c.name}</div>
           <div class="badge-status">${unlocked ? '👑 已加冕' : `进度 ${passedInRange}/10 关`}</div>
           <div style="font-size:12px;color:#57606f;margin-top:4px;">${c.desc}</div>
         `;
+        attachBadgeCardInteraction(card, {
+          comboKey: c.id,
+          name: c.name,
+          icon: c.icon,
+          unlocked,
+          tierClass: 'tier-legendary',
+          categoryLabel: '👑 专题毕业大皇冠',
+          desc: c.desc,
+          progressText: `进度 ${passedInRange}/10 关`,
+          backGlyph: '👑',
+          backTag: '毕业皇冠'
+        });
         crownsGrid.appendChild(card);
       });
     }
@@ -2743,24 +3630,38 @@ document.addEventListener('DOMContentLoaded', () => {
     if (specialGrid) {
       specialGrid.innerHTML = '';
       const earnedSpecial = userProgress.specialBadges || [];
-      SPECIAL_BADGE_DEFINITIONS.forEach(sb => {
+      SPECIAL_BADGE_DEFINITIONS.forEach((sb, idx) => {
         const unlocked = earnedSpecial.includes(sb.name);
         const card = document.createElement('div');
         card.className = `badge-item ${unlocked ? 'unlocked tier-legendary' : ''}`;
         card.innerHTML = `
-          <div class="badge-medallion">
-            <div class="badge-icon">${sb.icon}</div>
-            ${unlocked ? '' : '<span class="badge-lock-tag">🔒</span>'}
-          </div>
+          ${build3DMedallionHTML({
+            icon: sb.icon,
+            unlocked,
+            backGlyph: sb.icon,
+            backTag: '传奇实战'
+          })}
           <div class="badge-name">${sb.name}</div>
           <div class="badge-ribbon">${unlocked ? '传奇实战章' : '待挑战'}</div>
           <div class="badge-status">${sb.desc}</div>
         `;
+        attachBadgeCardInteraction(card, {
+          comboKey: `special_${idx}`,
+          name: sb.name,
+          icon: sb.icon,
+          unlocked,
+          tierClass: 'tier-legendary',
+          categoryLabel: '🌟 庄园实战趣味挑战',
+          desc: sb.desc,
+          progressText: sb.desc,
+          backGlyph: sb.icon,
+          backTag: '传奇实战'
+        });
         specialGrid.appendChild(card);
       });
     }
 
-    // 4. 全套 60 关技能荣誉勋章（立体珐琅奖章 + 稀有度分级）
+    // 4. 全套 60 关技能荣誉勋章（立体 3D 双面珐琅奖章 + 稀有度分级）
     badgeGrid.innerHTML = '';
     BADGE_DEFINITIONS.forEach((b, idx) => {
       const unlocked = userProgress.unlockedBadges.includes(b.name);
@@ -2769,16 +3670,47 @@ document.addEventListener('DOMContentLoaded', () => {
       const card = document.createElement('div');
       card.className = `badge-item ${unlocked ? `unlocked ${tierClass}` : ''}`;
       card.innerHTML = `
-        <div class="badge-medallion">
-          <div class="badge-icon">${b.icon}</div>
-          ${unlocked ? '' : '<span class="badge-lock-tag">🔒</span>'}
-        </div>
+        ${build3DMedallionHTML({
+          icon: b.icon,
+          unlocked,
+          backGlyph: b.icon,
+          backTag: `第${idx + 1}关`
+        })}
         <div class="badge-name">${b.name}</div>
         <div class="badge-ribbon">${unlocked ? `${tierLabel} ★★★` : `第${idx + 1}关`}</div>
         <div class="badge-status">${b.desc}</div>
       `;
+      attachBadgeCardInteraction(card, {
+        comboKey: `skill_${idx + 1}`,
+        name: b.name,
+        icon: b.icon,
+        unlocked,
+        tierClass,
+        categoryLabel: `🏅 第 ${idx + 1} 关技能勋章`,
+        desc: b.desc,
+        progressText: `通关第 ${idx + 1} 关即可点亮`,
+        backGlyph: b.icon,
+        backTag: `第${idx + 1}关`
+      });
       badgeGrid.appendChild(card);
     });
+
+    syncBadgeCategoryVisibility();
+
+    if (highlightCardEl && highlightCardEl.card) {
+      const targetCard = highlightCardEl.card;
+      const targetBadge = highlightCardEl.badge;
+      pendingHighlightArenaBadgeId = null;
+      requestAnimationFrame(() => {
+        if (typeof targetCard.scrollIntoView === 'function') {
+          targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        const st = typeof targetCard.querySelector === 'function' ? targetCard.querySelector('.badge-medallion-stage') : null;
+        if (st) {
+          triggerBadgeSpin(st, { unlocked: true, tierClass: targetBadge.tier, comboKey: targetBadge.id });
+        }
+      });
+    }
   }
 
   // 渲染局后复盘 SVG 局势走势迷你折线图
@@ -3068,6 +4000,8 @@ document.addEventListener('DOMContentLoaded', () => {
     petSpeech.textContent = isCaptureGameMode
       ? `新对局开始！你执 ⚫黑棋 先下，我（${r.animal}）执 ⚪白棋，率先吃满 ${targetCaptures} 子获胜！`
       : `🏰 庄园争夺战开始（对手：${r.name}）！你执 ⚫黑棋 先下，专注思考全盘吧！`;
+    resetPlayerThinkTimer();
+    startPlayerThinkTimer();
     resizeCanvas();
   }
 
@@ -3095,6 +4029,7 @@ document.addEventListener('DOMContentLoaded', () => {
     clearAITimer();
     clearHint();
     clearFollowUpTimers();
+    pausePlayerThinkTimer();
     tabAcademy.classList.add('active');
     tabMatch.classList.remove('active');
     tabBadges.classList.remove('active');
@@ -3143,6 +4078,7 @@ document.addEventListener('DOMContentLoaded', () => {
     clearAITimer();
     clearHint();
     clearFollowUpTimers();
+    pausePlayerThinkTimer();
     tabBadges.classList.add('active');
     tabAcademy.classList.remove('active');
     tabMatch.classList.remove('active');
@@ -3196,6 +4132,7 @@ document.addEventListener('DOMContentLoaded', () => {
       SoundEffects.playClick();
       clearAITimer();
       clearHint();
+      recordPlayerThinkMove();
       const prevBoard = engine.board.map(r => [...r]);
       engine.pass();
       const passEst = engine.estimateTerritory();
@@ -3241,7 +4178,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         const est = engine.estimateTerritory();
         const playerWon = est.blackScore > est.whiteScore;
-        handleGameOver(playerWon, `本局提前结算：黑棋 ${est.blackScore} 目 vs 白棋 ${est.whiteScore} 目`);
+        handleGameOver(playerWon, `本局提前结算：黑棋 ${est.blackScore} 目 vs 白棋 ${est.whiteScore} 目`, { isEarlySettlement: true });
       }
     };
   }
@@ -3645,6 +4582,66 @@ document.addEventListener('DOMContentLoaded', () => {
     btnCloseInstallGuide.onclick = () => {
       SoundEffects.playClick();
       installGuideModal.classList.remove('show');
+    };
+  }
+
+  // 勋章馆分类导航切换
+  if (badgeCategoryTabs && typeof badgeCategoryTabs.querySelectorAll === 'function') {
+    badgeCategoryTabs.querySelectorAll('.badge-cat-tab').forEach(btn => {
+      btn.onclick = () => {
+        SoundEffects.playClick();
+        const cat = btn.dataset && btn.dataset.cat ? btn.dataset.cat : 'all';
+        currentBadgeCategory = cat;
+        syncBadgeCategoryVisibility();
+      };
+    });
+  }
+
+  // 围地竞技场 4 维子筛选胶囊切换
+  if (arenaSubFilterBar && typeof arenaSubFilterBar.querySelectorAll === 'function') {
+    arenaSubFilterBar.querySelectorAll('.arena-sub-pill').forEach(btn => {
+      btn.onclick = () => {
+        SoundEffects.playClick();
+        const dim = btn.dataset && btn.dataset.dim ? btn.dataset.dim : 'all';
+        currentArenaSubFilter = dim;
+        renderBadges();
+      };
+    });
+  }
+
+  // 快捷跳转【⚔️ 去下围地竞技场】
+  if (btnGoTerritoryArena) {
+    btnGoTerritoryArena.onclick = () => {
+      SoundEffects.playClick();
+      isCaptureGameMode = false;
+      if (selectGameMode) selectGameMode.value = 'territory';
+      tabMatch.click();
+    };
+  }
+
+  // 3D 荣誉鉴赏台交互
+  if (btnInspectSpin && inspectMedallionStage) {
+    btnInspectSpin.onclick = () => {
+      const meta = currentInspectBadgeMeta || {};
+      triggerBadgeSpin(inspectMedallionStage, {
+        unlocked: true,
+        tierClass: meta.tierClass || 'tier-legendary',
+        comboKey: `inspect_btn_${meta.comboKey || 'default'}`,
+        isLarge: true
+      });
+    };
+  }
+  if (btnCloseInspectModal && badgeInspectModal) {
+    btnCloseInspectModal.onclick = () => {
+      SoundEffects.playClick();
+      badgeInspectModal.classList.remove('show');
+    };
+  }
+  if (badgeInspectModal) {
+    badgeInspectModal.onclick = (e) => {
+      if (e && e.target === badgeInspectModal) {
+        badgeInspectModal.classList.remove('show');
+      }
     };
   }
 

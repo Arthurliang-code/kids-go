@@ -256,11 +256,73 @@ async function runChromeAudit(targetPath) {
           failures.push('Review: 点击结束复盘未退出复盘模式');
         }
 
-        // F. 切换勋章馆视图
+        // F. 切换勋章馆视图：验证围地竞技场专属勋章、4维子筛选、点击3D旋转粒子特效与3D荣誉鉴赏台
         document.getElementById('tabBadges').click();
         await new Promise(r => setTimeout(r, 150));
         if (!document.getElementById('viewBadges').classList.contains('active')) {
           failures.push('Badges: 点击荣誉勋章标签未切换');
+        }
+        ['btnBadgeCatAll', 'btnBadgeCatArena', 'btnGoTerritoryArena'].forEach(id => {
+          assertClickable(id, 'BadgesCategory', false);
+        });
+        document.getElementById('btnBadgeCatArena').click();
+        await new Promise(r => setTimeout(r, 80));
+        const arenaCards = document.querySelectorAll('#territoryArenaBadgesGrid .arena-badge-card');
+        if (arenaCards.length !== 16) {
+          failures.push('Badges: 围地竞技场勋章预期 16 枚，实际 ' + arenaCards.length + ' 枚');
+        }
+        document.getElementById('btnArenaDimThink').click();
+        await new Promise(r => setTimeout(r, 80));
+        const thinkCards = document.querySelectorAll('#territoryArenaBadgesGrid .arena-badge-card');
+        if (thinkCards.length !== 4) {
+          failures.push('Badges: 思考维度筛选预期 4 枚，实际 ' + thinkCards.length + ' 枚');
+        }
+        document.getElementById('btnArenaDimAll').click();
+        await new Promise(r => setTimeout(r, 80));
+
+        const firstCard = document.querySelector('#territoryArenaBadgesGrid .arena-badge-card');
+        if (!firstCard) {
+          failures.push('Badges: 未找到围地勋章卡片');
+        } else {
+          // 1) 未解锁点击触发轻晃
+          firstCard.click();
+          await new Promise(r => setTimeout(r, 50));
+          const st1 = firstCard.querySelector('.badge-medallion-stage');
+          if (!st1 || !st1.classList.contains('is-locked-shake')) {
+            failures.push('Badges: 未解锁勋章点击未触发 is-locked-shake');
+          }
+
+          // 2) 打开 3D 荣誉鉴赏台，真实触发 app.js 原生 triggerBadgeSpin + 粒子爆裂 + 冲击波 + 连击超级旋转
+          const inspectBtn = firstCard.querySelector('.badge-inspect-btn');
+          if (!inspectBtn) {
+            failures.push('Badges: 勋章卡片缺少 🔍 鉴赏按钮');
+          } else {
+            inspectBtn.click();
+            await new Promise(r => setTimeout(r, 180));
+            if (!document.getElementById('badgeInspectModal').classList.contains('show')) {
+              failures.push('Badges: 点击 🔍 未打开 3D 荣誉鉴赏台');
+            }
+            assertClickable('btnInspectSpin', 'InspectModal', true);
+            assertClickable('btnCloseInspectModal', 'InspectModal', true);
+            document.getElementById('btnInspectSpin').click();
+            await new Promise(r => setTimeout(r, 100));
+            document.getElementById('btnInspectSpin').click();
+            await new Promise(r => setTimeout(r, 100));
+            const inspectStage = document.getElementById('inspectMedallionStage');
+            const sparks = inspectStage ? inspectStage.querySelectorAll('.badge-spark-particle').length : 0;
+            const rings = inspectStage ? inspectStage.querySelectorAll('.badge-shockwave-ring').length : 0;
+            if (!inspectStage || (!inspectStage.classList.contains('is-spinning') && !inspectStage.classList.contains('is-super-spinning'))) {
+              failures.push('InspectModal: 点击再转一圈未触发 3D 旋转');
+            }
+            if (sparks < 10 || rings < 2) {
+              failures.push('InspectModal: 未生成足够的粒子礼花或冲击波光环 (sparks=' + sparks + ', rings=' + rings + ')');
+            }
+            document.getElementById('btnCloseInspectModal').click();
+            await new Promise(r => setTimeout(r, 100));
+            if (document.getElementById('badgeInspectModal').classList.contains('show')) {
+              failures.push('InspectModal: 点击关闭未关闭 3D 荣誉鉴赏台');
+            }
+          }
         }
 
         return {

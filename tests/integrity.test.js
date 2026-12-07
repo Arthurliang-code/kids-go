@@ -359,6 +359,46 @@ if (/['"`]\/api\/tts/.test(voiceContent)) {
 }
 
 console.log('✅ 全部 60 关 4 套音色（共 1,524 个教学与交互提示语音 MP3）及离线缓存清单校验通过！');
+
+// 4. 围地竞技场 4 维 16 枚勋章体系与 3D 旋转特效静态校验
+console.log('\n[TEST 4] 围地竞技场 4 维 16 枚勋章体系与 3D 旋转特效校验...');
+const appContent = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf-8');
+const audioContent = fs.readFileSync(path.join(__dirname, '..', 'js', 'audio.js'), 'utf-8');
+const htmlContent = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf-8');
+const cssContent = fs.readFileSync(path.join(__dirname, '..', 'css', 'style.css'), 'utf-8');
+
+const expectedArenaIds = [
+  'arena_play_1', 'arena_play_5', 'arena_play_15', 'arena_play_30',
+  'arena_win_1', 'arena_win_5', 'arena_streak_3', 'arena_win_15',
+  'arena_margin_5', 'arena_margin_12', 'arena_margin_22', 'arena_margin_sum_150',
+  'arena_think_calm', 'arena_think_win', 'arena_think_15m', 'arena_think_60m'
+];
+expectedArenaIds.forEach(id => {
+  if (!appContent.includes(`'${id}'`)) {
+    throw new Error(`js/app.js 缺失围地竞技场勋章定义: ${id}`);
+  }
+});
+['evaluateTerritoryArenaMatch', 'triggerBadgeSpin', 'spawnBadgeParticles', 'openBadgeInspectModal'].forEach(fnName => {
+  if (!appContent.includes(fnName)) {
+    throw new Error(`js/app.js 缺失围地勋章/3D旋转核心函数: ${fnName}`);
+  }
+});
+['playBadgeSpin', 'playBadgeLocked'].forEach(fnName => {
+  if (!audioContent.includes(fnName)) {
+    throw new Error(`js/audio.js 缺失勋章旋转音效函数: ${fnName}`);
+  }
+});
+['badgeCategoryTabs', 'territoryArenaBadgesGrid', 'arenaStatsBanner', 'badgeInspectModal'].forEach(domId => {
+  if (!htmlContent.includes(`id="${domId}"`)) {
+    throw new Error(`index.html 缺失勋章体系 DOM 容器: #${domId}`);
+  }
+});
+['badgeSpin3D', 'badgeSuperSpin3D', 'badgeParticleBurst', 'badge-face-back'].forEach(cssKey => {
+  if (!cssContent.includes(cssKey)) {
+    throw new Error(`css/style.css 缺失 3D 旋转特效关键样式: ${cssKey}`);
+  }
+});
+console.log('✅ 围地竞技场 16 枚 4 维勋章、3D 双面旋转、粒子光环与音效闭环校验通过！');
 console.log('====================================================');
 console.log('🎉 自动化测试通过，符合 AGENTS.md 准则！');
 console.log('====================================================');
