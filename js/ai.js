@@ -1530,7 +1530,12 @@ class GoAI {
       middleGrade: '暂无数据',
       endgameGrade: '暂无数据',
       overallComment: '本局手数较少，先多下几手再来复盘哦！',
-      coachingTips: ['先抢金角银边，把棋子连成稳固的庄园，再来逐步扩张吧！']
+      coachingTips: ['先抢金角银边，把棋子连成稳固的庄园，再来逐步扩张吧！'],
+      kidCheer: '这盘刚刚热身完，再多下几步，熊猫就能带你坐时光机寻宝啦！',
+      stickers: [
+        { icon: '🌱', label: '好奇小棋童', tone: 'green' },
+        { icon: '🐼', label: '勇敢开局手', tone: 'gold' }
+      ]
     };
 
     if (!Array.isArray(moveLog) || moveLog.length === 0) {
@@ -1588,6 +1593,8 @@ class GoAI {
               let category = '精准好棋';
               let gainLabel = '选点极佳';
               let explanation = `第 ${item.moveNum} 手落在 (${coordStr})，兼顾气数安全与全盘方向，是非常扎实的一手好棋。`;
+              let kidTitle = '🌟 稳稳的神仙一招';
+              let kidPraise = '哇！这一步下得又稳又聪明，小黑子们手拉手站得超牢固！';
               let lessonId = null;
 
               if (tesuji) {
@@ -1595,14 +1602,20 @@ class GoAI {
                 gainLabel = tesuji.name;
                 lessonId = tesuji.levelId || null;
                 explanation = `第 ${item.moveNum} 手下在 (${coordStr})，成功打出课堂手筋【${tesuji.name}】！这种局部敏锐嗅觉能瞬间扭转局部攻防。`;
+                kidTitle = `🌟 酷炫魔法招·${tesuji.name}`;
+                kidPraise = `太帅啦！你居然在实战里用出了【${tesuji.name}】绝招，小对手都看呆啦！`;
               } else if (isBigExpand) {
                 category = '大场扩地';
                 gainLabel = `+${Math.round(terrGain)}目`;
                 explanation = `第 ${item.moveNum} 手落在 (${coordStr})，一口气让黑棋庄园净增约 ${Math.round(terrGain)} 目！把零散势力连成了实实在在的地盘。`;
+                kidTitle = '🌟 庄园瞬间变大！';
+                kidPraise = `哇塞！这一步一下子把你的小庄园圈大了好多，收获满满！`;
               } else if (actual.captures > 0) {
                 category = '果断提吃';
                 gainLabel = `提${actual.captures}子`;
                 explanation = `第 ${item.moveNum} 手在 (${coordStr}) 抓住战机果断提吃 ${actual.captures} 颗白棋，厚实又增目！`;
+                kidTitle = `🌟 捉住 ${actual.captures} 颗小白子！`;
+                kidPraise = `眼疾手快！你抓住机会一口气吃掉 ${actual.captures} 颗白棋，真勇敢！`;
               }
 
               const rankScore = (tesuji ? 140 : 0) + (isBigExpand ? terrGain * 14 : 0) + actual.score + (item.captures || 0) * 28;
@@ -1617,34 +1630,65 @@ class GoAI {
                 title: `第 ${item.moveNum} 手 · ${category}`,
                 explanation,
                 comment: explanation,
+                kidTitle,
+                kidPraise,
                 lessonId,
                 rankScore
               });
             }
 
-            // 2. 判定关键失误 / 疑问手
+            // 2. 判定关键失误 / 疑问手（对小朋友包装为“时光机魔法藏宝点”）
             if (loss >= 35 && (top.x !== item.x || top.y !== item.y)) {
               const actualCoord = `${item.x + 1}列·${item.y + 1}行`;
               const betterCoord = `${top.x + 1}列·${top.y + 1}行`;
+              const estGainMu = Math.max(2, Math.min(12, Math.round(loss / 14) + 2));
+              const acceptedMoves = candidates
+                .filter(c => (c.x !== item.x || c.y !== item.y) && c.score >= top.score - 15)
+                .slice(0, 3)
+                .map(c => ({ x: c.x, y: c.y }));
+              if (!acceptedMoves.some(m => m.x === top.x && m.y === top.y)) {
+                acceptedMoves.unshift({ x: top.x, y: top.y });
+              }
+
               let mistakeType = '缓手/效率低';
+              let magicTitle = `藏着 +${estGainMu}目小宝藏`;
+              let kidQuestion = '坐上时光机啦！刚才下在脚印那里有点挤，棋盘上藏着一个更宽敞的宝藏点，你来点点看！';
+              let kidHint = '差点就找到啦！悄悄提示你：点棋盘上闪闪发光的金色圈圈试试看～';
+              let kidSuccess = `变魔术成功！这招把你的庄园敞亮地扩大了约 ${estGainMu} 目，太棒啦！`;
               let lessonId = top.coachInfo && top.coachInfo.levelId ? top.coachInfo.levelId : null;
               let explanation = `第 ${item.moveNum} 手下在 (${actualCoord}) 略显局促，推荐改在金色光圈 (${betterCoord})，能把棋子往开阔方向发挥更大价值。`;
 
               if (actual.wasOwnTerritory) {
                 mistakeType = '自损目数';
                 mistakeStats.ownTerr++;
+                magicTitle = '别往自己城堡填子哦';
+                kidQuestion = '脚印这里已经是你的安全小城堡啦，放棋子会少一块地盘！快点外面空地去抢新地盘吧！';
+                kidHint = '不用管家里啦，去点棋盘外面亮闪闪的金色圈圈，那里有新地盘！';
+                kidSuccess = '太聪明啦！留住家里的糖果，又去外面圈了新地盘！';
                 explanation = `第 ${item.moveNum} 手落在 (${actualCoord}) 时，这片地方已经是你的安全庄园啦！往自己地里填子会白白少 1 目，建议去抢金色光圈 (${betterCoord}) 扩张或收官！`;
               } else if (top.coachInfo && [3, 4, 5].includes(top.coachInfo.levelId)) {
                 mistakeType = '忽视紧急攻防';
                 mistakeStats.tactics++;
+                magicTitle = '可以救回/捉住小棋子';
+                kidQuestion = '哎呀，刚才有小棋子快喘不过气啦！坐上时光机，快在棋盘上点出能救它（或捉住对方）的魔法一招！';
+                kidHint = '看亮闪闪的金色圈圈！点那里就能立刻解救危机哦～';
+                kidSuccess = `哗！魔法施展成功！你一招就使出了【${top.coachInfo.name}】，太机智啦！`;
                 explanation = `第 ${item.moveNum} 手 (${actualCoord}) 错过了局部关键一手！当时金色光圈 (${betterCoord}) 可以【${top.coachInfo.name}】，先处理 1 口气的危险棋子永远比闲棋重要。`;
               } else if (top.coachInfo && top.coachInfo.levelId >= 7) {
                 mistakeType = `错失${top.coachInfo.name}`;
                 mistakeStats.tactics++;
+                magicTitle = `藏着绝招·${top.coachInfo.name}`;
+                kidQuestion = `时光机发现这里藏着一招超酷的【${top.coachInfo.name}】魔法！快在棋盘上找找藏在哪儿？`;
+                kidHint = '宝藏就在闪闪发光的金色圈圈那里，点它就能变魔术！';
+                kidSuccess = `太神啦！你亲手变出了【${top.coachInfo.name}】绝招！`;
                 explanation = `第 ${item.moveNum} 手 (${actualCoord}) 没能抓住局部妙手，如果改在金色光圈 (${betterCoord})，就能使出【第${top.coachInfo.levelId}关：${top.coachInfo.name}】一举得利！`;
               } else if (!isCaptureMode && loss >= 55) {
                 mistakeType = '错失大场';
                 mistakeStats.bigPoint++;
+                magicTitle = `超大空地 +${estGainMu}目`;
+                kidQuestion = '棋盘上有一块空空的超大游乐场还没人占呢！坐上时光机，点点看哪里能圈出最大地盘？';
+                kidHint = '往开阔的边角看看！点亮闪闪的金色圈圈，那里能圈好大一块庄园！';
+                kidSuccess = `哇塞！你一下子抢到了大游乐场，庄园多赚了约 ${estGainMu} 目！`;
                 explanation = `第 ${item.moveNum} 手下在 (${actualCoord}) 偏重小局部了，此时全盘价值最高的是金色光圈 (${betterCoord})，抢占边角大场或阻挡白棋扩地能多赚不少目！`;
               } else {
                 mistakeStats.slow++;
@@ -1657,8 +1701,14 @@ class GoAI {
                 y: item.y,
                 betterX: top.x,
                 betterY: top.y,
+                acceptedMoves,
+                estGainMu,
                 loss: Math.round(loss),
                 mistakeType,
+                magicTitle,
+                kidQuestion,
+                kidHint,
+                kidSuccess,
                 title: `第 ${item.moveNum} 手 · ${mistakeType}`,
                 explanation,
                 comment: explanation,
@@ -1737,6 +1787,33 @@ class GoAI {
       ? `非常精彩的一局！整盘打出 ${highlights.length} 步亮点着法且没有明显失误，大局控制力越来越稳了！`
       : `本局共走出 ${highlights.length} 步妙招，同时有 ${mistakes.length} 处值得复盘改进的疑问手，点击下方清单逐一看看为什么吧！`;
 
+    // 5. 专为小朋友准备的正向趣味贴纸与一句话夸奖
+    const stickers = [];
+    if (highlights.some(h => h.lessonId)) {
+      stickers.push({ icon: '🎯', label: '手筋小雷达', tone: 'purple' });
+    }
+    if (finalDiff >= 8 || highlights.some(h => h.category === '大场扩地')) {
+      stickers.push({ icon: '🌾', label: '庄园扩地王', tone: 'gold' });
+    }
+    if (mistakes.length === 0) {
+      stickers.push({ icon: '🛡️', label: '稳健小卫士', tone: 'green' });
+    }
+    if (moveLog.length >= 20 && stickers.length < 2) {
+      stickers.push({ icon: '🧠', label: '耐心小棋手', tone: 'blue' });
+    }
+    if (stickers.length < 2) {
+      stickers.push({ icon: '🌱', label: '进步小探险家', tone: 'green' });
+    }
+    if (stickers.length < 2) {
+      stickers.push({ icon: '⭐', label: '勇敢围棋手', tone: 'gold' });
+    }
+
+    const kidCheer = mistakes.length === 0
+      ? '哇！整盘棋又稳又厉害，连熊猫时光机都挑不出毛病！'
+      : (highlights.length > 0
+        ? `你这盘下出了 ${highlights.length} 步闪光好棋，又用时光机学会了新魔法，越来越厉害啦！`
+        : '认真下完又坐时光机寻宝的小朋友进步最快啦，给你点个大大的赞！');
+
     return {
       bestMove: topHighlights[0] || null,
       worstMove: topMistakes[0] || null,
@@ -1754,7 +1831,9 @@ class GoAI {
         middleGrade: gradeFromLosses(phaseLosses.middle),
         endgameGrade: gradeFromLosses(phaseLosses.endgame),
         overallComment,
-        coachingTips: coachingTips.slice(0, 2)
+        coachingTips: coachingTips.slice(0, 2),
+        stickers: stickers.slice(0, 2),
+        kidCheer
       }
     };
   }

@@ -243,7 +243,13 @@ for (let g = 0; g < 6; g++) {
         throw new Error('复盘失误条目缺少 betterX/betterY 或 explanation！');
       }
     });
-    console.log(`  - 全盘复盘引擎测试通过：生成 ${rev.highlights.length} 妙招 / ${rev.mistakes.length} 失误 / ${rev.turningPoints.length} 转折`);
+    if (!rev.summary || !Array.isArray(rev.summary.stickers) || rev.summary.stickers.length === 0 || !rev.summary.kidCheer) {
+      throw new Error('复盘报告缺少儿童趣味贴纸 stickers 或 kidCheer！');
+    }
+    if (rev.mistakes.length > 0 && (!rev.mistakes[0].kidQuestion || !Array.isArray(rev.mistakes[0].acceptedMoves))) {
+      throw new Error('复盘魔法藏宝点缺少 kidQuestion 或 acceptedMoves！');
+    }
+    console.log(`  - 全盘复盘引擎测试通过：生成 ${rev.highlights.length} 妙招 / ${rev.mistakes.length} 魔法点 / ${rev.turningPoints.length} 转折 / ${rev.summary.stickers.length} 贴纸`);
   }
 }
 
@@ -360,8 +366,8 @@ if (/['"`]\/api\/tts/.test(voiceContent)) {
 
 console.log('✅ 全部 60 关 4 套音色（共 1,524 个教学与交互提示语音 MP3）及离线缓存清单校验通过！');
 
-// 4. 围地竞技场 4 维 16 枚勋章体系与 3D 旋转特效静态校验
-console.log('\n[TEST 4] 围地竞技场 4 维 16 枚勋章体系与 3D 旋转特效校验...');
+// 4. 围地竞技场 5 维 20 枚勋章体系、绘本式时光机复盘与 3D 旋转特效静态校验
+console.log('\n[TEST 4] 围地竞技场 5 维 20 枚勋章体系与绘本式复盘校验...');
 const appContent = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf-8');
 const audioContent = fs.readFileSync(path.join(__dirname, '..', 'js', 'audio.js'), 'utf-8');
 const htmlContent = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf-8');
@@ -371,34 +377,35 @@ const expectedArenaIds = [
   'arena_play_1', 'arena_play_5', 'arena_play_15', 'arena_play_30',
   'arena_win_1', 'arena_win_5', 'arena_streak_3', 'arena_win_15',
   'arena_margin_5', 'arena_margin_12', 'arena_margin_22', 'arena_margin_sum_150',
-  'arena_think_calm', 'arena_think_win', 'arena_think_15m', 'arena_think_60m'
+  'arena_think_calm', 'arena_think_win', 'arena_think_15m', 'arena_think_60m',
+  'arena_review_1', 'arena_review_magic_3', 'arena_review_5', 'arena_review_master'
 ];
 expectedArenaIds.forEach(id => {
   if (!appContent.includes(`'${id}'`)) {
     throw new Error(`js/app.js 缺失围地竞技场勋章定义: ${id}`);
   }
 });
-['evaluateTerritoryArenaMatch', 'triggerBadgeSpin', 'spawnBadgeParticles', 'openBadgeInspectModal', 'launchBadgeFireworks'].forEach(fnName => {
+['evaluateTerritoryArenaMatch', 'evaluateReviewArenaBadges', 'buildReviewStorySlides', 'renderReviewStorySlide', 'handleReviewMagicAttempt', 'triggerBadgeSpin', 'spawnBadgeParticles', 'openBadgeInspectModal', 'launchBadgeFireworks'].forEach(fnName => {
   if (!appContent.includes(fnName)) {
-    throw new Error(`js/app.js 缺失围地勋章/3D旋转核心函数: ${fnName}`);
+    throw new Error(`js/app.js 缺失围地勋章/绘本复盘核心函数: ${fnName}`);
   }
 });
-['playBadgeSpin', 'playBadgeLocked'].forEach(fnName => {
+['playBadgeSpin', 'playBadgeLocked', 'playMagicSparkle'].forEach(fnName => {
   if (!audioContent.includes(fnName)) {
-    throw new Error(`js/audio.js 缺失勋章旋转音效函数: ${fnName}`);
+    throw new Error(`js/audio.js 缺失勋章/魔法音效函数: ${fnName}`);
   }
 });
-['badgeCategoryTabs', 'territoryArenaBadgesGrid', 'arenaStatsBanner', 'badgeInspectModal', 'badgeFxCanvas'].forEach(domId => {
+['badgeCategoryTabs', 'territoryArenaBadgesGrid', 'arenaStatsBanner', 'badgeInspectModal', 'badgeFxCanvas', 'reviewStoryCard', 'btnReviewStoryPrimary', 'btnToggleReviewDetail', 'reviewDetailDrawer', 'btnArenaDimReview'].forEach(domId => {
   if (!htmlContent.includes(`id="${domId}"`)) {
-    throw new Error(`index.html 缺失勋章体系 DOM 容器: #${domId}`);
+    throw new Error(`index.html 缺失勋章/绘本复盘 DOM 容器: #${domId}`);
   }
 });
-['badgeSpin3D', 'badgeSuperSpin3D', 'badgeMaxSpin3D', 'badgeParticleBurst', 'badgeBurstRays', 'badge-holo-prism', 'badge-face-back'].forEach(cssKey => {
+['badgeSpin3D', 'badgeSuperSpin3D', 'badgeMaxSpin3D', 'badgeParticleBurst', 'badgeBurstRays', 'badge-holo-prism', 'badge-face-back', 'review-story-card', 'review-sticker-pill'].forEach(cssKey => {
   if (!cssContent.includes(cssKey)) {
-    throw new Error(`css/style.css 缺失 3D 旋转特效关键样式: ${cssKey}`);
+    throw new Error(`css/style.css 缺失 3D 旋转/绘本复盘关键样式: ${cssKey}`);
   }
 });
-console.log('✅ 围地竞技场 16 枚 4 维勋章、3D 双面旋转、粒子光环与音效闭环校验通过！');
+console.log('✅ 围地竞技场 20 枚 5 维勋章、绘本式时光机复盘、3D 双面旋转与音效闭环校验通过！');
 console.log('====================================================');
 console.log('🎉 自动化测试通过，符合 AGENTS.md 准则！');
 console.log('====================================================');

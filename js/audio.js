@@ -335,6 +335,31 @@ const SoundEffects = (() => {
       gain.connect(ctx.destination);
       osc.start(t);
       osc.stop(t + 0.15);
+    },
+
+    // 10. 时光机魔法星光和弦（纯离线 Web Audio 合成，点中魔法招/寻宝成功时播放）
+    playMagicSparkle() {
+      if (muted) return;
+      initCtx();
+      if (!ctx) return;
+
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51]; // C5 E5 G5 C6 E6 竖琴上行
+      notes.forEach((freq, idx) => {
+        setTimeout(() => {
+          if (!ctx || muted) return;
+          const t = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = idx >= 3 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.24, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.29);
+        }, idx * 55);
+      });
     }
   };
 })();

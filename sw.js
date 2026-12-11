@@ -1,6 +1,6 @@
-// sw.js - Service Worker 离线缓存引擎（v19.2 中文直观段位名称 + 围地勋章与超炫3D特效）
+// sw.js - Service Worker 离线缓存引擎（v20.0 熊猫时光机绘本式复盘 + 5维20枚3D围地勋章）
 
-const CACHE_NAME = 'kids-go-v19-2-cn-ranks';
+const CACHE_NAME = 'kids-go-v20-0-story-review';
 
 const STATIC_ASSETS = [
   './',

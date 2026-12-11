@@ -82,6 +82,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const reviewTurningCount = document.getElementById('reviewTurningCount');
   const reviewItemsList = document.getElementById('reviewItemsList');
   const reviewControls = document.getElementById('reviewControls');
+  const reviewStoryDots = document.getElementById('reviewStoryDots');
+  const btnReviewSpeakAgain = document.getElementById('btnReviewSpeakAgain');
+  const reviewStoryCard = document.getElementById('reviewStoryCard');
+  const btnReviewStoryPrimary = document.getElementById('btnReviewStoryPrimary');
+  const reviewStorySubactions = document.getElementById('reviewStorySubactions');
+  const btnReviewStorySecondary = document.getElementById('btnReviewStorySecondary');
+  const btnReviewAutoPlay = document.getElementById('btnReviewAutoPlay');
+  const btnToggleReviewDetail = document.getElementById('btnToggleReviewDetail');
+  const reviewDetailArrow = document.getElementById('reviewDetailArrow');
+  const reviewDetailDrawer = document.getElementById('reviewDetailDrawer');
   const btnReviewPrev = document.getElementById('btnReviewPrev');
   const btnReviewNext = document.getElementById('btnReviewNext');
   const btnExitReview = document.getElementById('btnExitReview');
@@ -190,11 +200,20 @@ document.addEventListener('DOMContentLoaded', () => {
   let isCaptureGameMode = false; // 默认开启【🥇 庄园争夺战】培养全局控盘意识
   let targetCaptures = 5;       // 吃子模式默认吃满5子获胜
   let usedTesujiInMatch = new Set(); // 对弈模式下手筋触发去重集合（降噪体验）
-  let matchMoveLog = [];        // 对弈每步快照，用于局后“一分钟萌宠复盘”
+  let matchMoveLog = [];        // 对弈每步快照，用于局后“熊猫时光机绘本复盘”
   let isReviewMode = false;
   let reviewData = null;        // { bestMove, worstMove, turningPoint, territoryTrend }
   let reviewCursor = 0;         // 当前复盘到第几步 (0 = 开局前，N = 第N手后)
-  let reviewHighlight = null;   // { type: 'best'|'mistake'|'turning', x, y, betterX?, betterY? }
+  let reviewHighlight = null;   // { type: 'best'|'mistake'|'turning'|'magic_try'|'magic_solved', x, y, betterX?, betterY?, showHintRing? }
+  let reviewStorySlides = [];   // 绘本 3 步故事卡片队列
+  let reviewStoryIndex = 0;     // 当前停在绘本第几页
+  let reviewTryState = null;    // { active, mistake, attempts, showHintRing, solved, solvedCoord }
+  let reviewSolvedMoves = new Map(); // 本局已亲手改写的魔法藏宝步号 -> { x, y }
+  let reviewSessionCounted = false;  // 本局是否已计入有效复盘次数
+  let reviewSessionEarnedBadges = []; // 本局复盘中新解锁的 3D 勋章列表
+  let reviewAutoPlayTimer = null;    // 棋局小电影播放定时器
+  let reviewLastSpeechClip = null;   // 当前故事页对应音频片段
+  let reviewLastSpeechText = '';     // 当前故事页朗读文案（用于“再听一遍”）
   let telescopeHotspots = [];   // 🔭 大场望远镜标出的全盘价值热区
   let telescopeUsesLeft = 2;    // 每局大场望远镜可用次数
   let expandRingCoord = null;   // 🏰 筑城金印扩地光环坐标
@@ -337,7 +356,10 @@ document.addEventListener('DOMContentLoaded', () => {
       totalWinMargin: 0,
       totalThinkSeconds: 0,
       bestCalmAvgSec: 0,
-      bestCalmWinAvgSec: 0
+      bestCalmWinAvgSec: 0,
+      reviewsCompleted: 0,
+      reviewMagicFound: 0,
+      perfectReviews: 0
     };
     userProgress.territoryStats = Object.assign(defaults, userProgress.territoryStats || {});
     // 老存档兼容迁移：继承已有的 territoryWins
@@ -417,7 +439,7 @@ document.addEventListener('DOMContentLoaded', () => {
     { id: 'crown_6', name: '控盘大宗师皇冠', icon: '🗺️', range: [51, 60], desc: '通关 51~60 关控盘大局专题' }
   ];
 
-  // 🏰 围地竞技场专属勋章体系（4 大维度 × 4 阶递进 = 16 枚：下的盘数 / 胜利次数 / 胜的目数 / 思考时间）
+  // 🏰 围地竞技场专属勋章体系（5 大维度 × 4 阶递进 = 20 枚：下的盘数 / 胜利次数 / 胜的目数 / 思考时间 / 复盘探险）
   const TERRITORY_ARENA_BADGES = [
     // 1. 🎲 下的盘数
     {
@@ -705,6 +727,86 @@ document.addEventListener('DOMContentLoaded', () => {
           unlocked: (s.totalThinkSeconds || 0) >= 3600 && (s.wins || 0) >= 5
         };
       }
+    },
+
+    // 5. 🔍 复盘探险（熊猫时光机互动复盘专属 3D 勋章）
+    {
+      id: 'arena_review_1',
+      name: '时光小旅人',
+      icon: '🕰️',
+      dim: 'review',
+      dimLabel: '🔍 复盘探险',
+      tier: 'tier-emerald',
+      backGlyph: '🕰️',
+      desc: '完成第 1 次围地对局的【熊猫时光机】绘本复盘，学会回头看宝藏',
+      getProgress: (s) => ({
+        current: Math.min(1, s.reviewsCompleted || 0),
+        target: 1,
+        text: `已完成 ${Math.min(1, s.reviewsCompleted || 0)}/1 次复盘`,
+        ratio: Math.min(1, (s.reviewsCompleted || 0) / 1),
+        unlocked: (s.reviewsCompleted || 0) >= 1
+      })
+    },
+    {
+      id: 'arena_review_magic_3',
+      name: '魔法改写手',
+      icon: '🪄',
+      dim: 'review',
+      dimLabel: '🔍 复盘探险',
+      tier: 'tier-sapphire',
+      backGlyph: '🪄',
+      desc: '在熊猫时光机里亲手点出 3 次「魔法变身招」，把遗憾变成绝招！',
+      getProgress: (s) => ({
+        current: Math.min(3, s.reviewMagicFound || 0),
+        target: 3,
+        text: `已变出 ${Math.min(3, s.reviewMagicFound || 0)}/3 次魔法招`,
+        ratio: Math.min(1, (s.reviewMagicFound || 0) / 3),
+        unlocked: (s.reviewMagicFound || 0) >= 3
+      })
+    },
+    {
+      id: 'arena_review_5',
+      name: '棋局小侦探',
+      icon: '🔎',
+      dim: 'review',
+      dimLabel: '🔍 复盘探险',
+      tier: 'tier-amethyst',
+      backGlyph: '🔎',
+      desc: '累计完成 5 盘围地时光机复盘，每盘都能发现新惊喜！',
+      getProgress: (s) => ({
+        current: Math.min(5, s.reviewsCompleted || 0),
+        target: 5,
+        text: `已完成 ${Math.min(5, s.reviewsCompleted || 0)}/5 次复盘`,
+        ratio: Math.min(1, (s.reviewsCompleted || 0) / 5),
+        unlocked: (s.reviewsCompleted || 0) >= 5
+      })
+    },
+    {
+      id: 'arena_review_master',
+      name: '时空大魔导师',
+      icon: '🌟',
+      dim: 'review',
+      dimLabel: '🔍 复盘探险',
+      tier: 'tier-legendary',
+      backGlyph: '🌟',
+      desc: '累计完成 12 次复盘并改写 15 次魔法招（或达成 3 次零漏招完美复盘）',
+      getProgress: (s) => {
+        const rev = s.reviewsCompleted || 0;
+        const mag = s.reviewMagicFound || 0;
+        const perf = s.perfectReviews || 0;
+        const pathA = (Math.min(1, rev / 12) + Math.min(1, mag / 15)) / 2;
+        const pathB = Math.min(1, perf / 3);
+        const unlocked = (rev >= 12 && mag >= 15) || perf >= 3;
+        return {
+          current: Math.min(15, mag),
+          target: 15,
+          text: perf >= 3
+            ? `完美复盘 ${perf}/3 次`
+            : `${Math.min(12, rev)}/12 复盘 · ${Math.min(15, mag)}/15 魔法招`,
+          ratio: unlocked ? 1 : Math.max(pathA, pathB),
+          unlocked
+        };
+      }
     }
   ];
   if (typeof window !== 'undefined') {
@@ -875,12 +977,92 @@ document.addEventListener('DOMContentLoaded', () => {
     const s = userProgress.territoryStats;
     const lockedList = TERRITORY_ARENA_BADGES.filter(b => !userProgress.territoryBadges.includes(b.id));
     if (lockedList.length === 0) {
-      return '🏆 恭喜！你已集齐全部 16 枚围地竞技场专属勋章，堪称庄园无双大元帅！';
+      return `🏆 恭喜！你已集齐全部 ${TERRITORY_ARENA_BADGES.length} 枚围地竞技场专属勋章，堪称庄园无双大元帅！`;
     }
     const candidates = lockedList.map(b => ({ badge: b, prog: b.getProgress(s) }));
     candidates.sort((a, b) => b.prog.ratio - a.prog.ratio);
     const best = candidates[0];
     return `🎯 下一枚勋章触手可及：【${best.badge.icon} ${best.badge.name}】（${best.prog.text}）`;
+  }
+
+  // 获取复盘探险维度最接近解锁的一枚 3D 勋章（用于在绘本故事卡中激励小朋友）
+  function getNextReviewBadgeInfo() {
+    ensureTerritoryStats();
+    const s = userProgress.territoryStats;
+    const reviewBadges = TERRITORY_ARENA_BADGES.filter(b => b.dim === 'review');
+    const locked = reviewBadges.filter(b => !userProgress.territoryBadges.includes(b.id));
+    if (locked.length === 0) {
+      return { allUnlocked: true, badge: reviewBadges[reviewBadges.length - 1], prog: { ratio: 1, text: '4/4 复盘勋章已全部集齐！' } };
+    }
+    const ranked = locked.map(b => ({ badge: b, prog: b.getProgress(s) }));
+    ranked.sort((a, b) => b.prog.ratio - a.prog.ratio);
+    return { allUnlocked: false, badge: ranked[0].badge, prog: ranked[0].prog };
+  }
+
+  // 弹出围地竞技场 3D 勋章解锁喜报弹窗（复盘中达标时即时奖励）
+  function showArenaBadgeUnlockCelebration(badge, onConfirm) {
+    if (!badgeModal || !badge) {
+      if (onConfirm) onConfirm();
+      return;
+    }
+    if (badgeModalIcon) badgeModalIcon.textContent = badge.icon || '🏅';
+    if (badgeModalTitle) badgeModalTitle.textContent = `点亮 3D 勋章【${badge.name}】！`;
+    if (badgeModalDesc) {
+      badgeModalDesc.innerHTML = `哇塞！你在熊猫时光机复盘中表现超棒！<br><span style="color:#d35400;font-weight:800;">【${badge.icon} ${badge.name}】3D 立体勋章已在勋章馆点亮，快去转一转放礼花吧！</span><br><br><span style="color:#747d8c;font-size:15px;line-height:1.5;">${badge.desc}</span>`;
+    }
+    badgeModal.classList.add('show');
+    if (typeof SoundEffects.playBadgeSpin === 'function') {
+      SoundEffects.playBadgeSpin(badge.tier || 'tier-emerald', 2);
+    }
+    if (badgeUnlockEmblemStage) {
+      spawnBadgeParticles(badgeUnlockEmblemStage, badge.tier || 'tier-emerald', 2, true);
+      badgeUnlockEmblemStage.onclick = () => {
+        spawnBadgeParticles(badgeUnlockEmblemStage, badge.tier || 'tier-emerald', 2, true);
+        if (typeof SoundEffects.playBadgeSpin === 'function') {
+          SoundEffects.playBadgeSpin(badge.tier || 'tier-emerald', 2);
+        }
+      };
+    }
+    if (btnBadgeModalConfirm) {
+      btnBadgeModalConfirm.onclick = () => {
+        SoundEffects.playClick();
+        badgeModal.classList.remove('show');
+        if (onConfirm) onConfirm();
+      };
+    }
+  }
+
+  // 推进复盘探险 3D 勋章进度并检测即时解锁
+  function evaluateReviewArenaBadges({ completedReview = false, magicFoundDelta = 0, isPerfectReview = false } = {}) {
+    if (isCaptureGameMode) return [];
+    ensureTerritoryStats();
+    const s = userProgress.territoryStats;
+    if (completedReview) s.reviewsCompleted = (s.reviewsCompleted || 0) + 1;
+    if (magicFoundDelta > 0) s.reviewMagicFound = (s.reviewMagicFound || 0) + magicFoundDelta;
+    if (isPerfectReview) s.perfectReviews = (s.perfectReviews || 0) + 1;
+
+    const newlyEarned = [];
+    const todayKey = getTodayDateKey();
+    TERRITORY_ARENA_BADGES.forEach(b => {
+      if (b.dim === 'review' && !userProgress.territoryBadges.includes(b.id) && b.getProgress(s).unlocked) {
+        userProgress.territoryBadges.push(b.id);
+        userProgress.badgeEarnedDates[b.id] = todayKey;
+        userProgress.stars += 5;
+        newlyEarned.push(b);
+      }
+    });
+
+    saveProgress();
+    renderBadges();
+    if (newlyEarned.length > 0) {
+      newlyEarned.forEach(b => {
+        if (!reviewSessionEarnedBadges.some(item => item.id === b.id)) {
+          reviewSessionEarnedBadges.push(b);
+        }
+      });
+      showArenaBadgeUnlockCelebration(newlyEarned[0]);
+    }
+    return newlyEarned;
   }
 
   // 围地竞技场终局四维结算（下的盘数 / 胜利次数 / 胜的目数 / 思考时间）
@@ -1858,7 +2040,65 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.font = `bold ${Math.max(13, Math.floor(cellSize * 0.38))}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('🌊', pt.px + stoneRadius * 0.72, pt.py - stoneRadius * 0.72);
+        ctx.fillText('🎢', pt.px + stoneRadius * 0.72, pt.py - stoneRadius * 0.72);
+      } else if (reviewHighlight.type === 'magic_try') {
+        // 刚才落子位置：柔和半透明脚印（不红圈批评）
+        const ptOrig = gridToPixel(reviewHighlight.x, reviewHighlight.y);
+        ctx.beginPath();
+        ctx.arc(ptOrig.px, ptOrig.py, stoneRadius * 0.86, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(116, 125, 140, 0.22)';
+        ctx.fill();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = 'rgba(87, 96, 111, 0.7)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = `bold ${Math.max(14, Math.floor(cellSize * 0.42))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('👣', ptOrig.px, ptOrig.py);
+
+        // 第 1 次未猜中时：亮起暖金色闪光魔法引导圈
+        if (reviewHighlight.showHintRing && typeof reviewHighlight.betterX === 'number') {
+          const ptHint = gridToPixel(reviewHighlight.betterX, reviewHighlight.betterY);
+          ctx.beginPath();
+          ctx.arc(ptHint.px, ptHint.py, stoneRadius * 1.08, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 195, 18, 0.28)';
+          ctx.fill();
+          ctx.strokeStyle = '#ffa502';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          ctx.font = `bold ${Math.max(15, Math.floor(cellSize * 0.44))}px sans-serif`;
+          ctx.fillText('✨', ptHint.px, ptHint.py);
+        }
+      } else if (reviewHighlight.type === 'magic_solved') {
+        const ptOrig = gridToPixel(reviewHighlight.x, reviewHighlight.y);
+        const ptGood = gridToPixel(reviewHighlight.betterX, reviewHighlight.betterY);
+        ctx.beginPath();
+        ctx.setLineDash([6, 5]);
+        ctx.moveTo(ptOrig.px, ptOrig.py);
+        ctx.lineTo(ptGood.px, ptGood.py);
+        ctx.strokeStyle = 'rgba(46, 213, 115, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.arc(ptOrig.px, ptOrig.py, stoneRadius * 0.72, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(116, 125, 140, 0.18)';
+        ctx.fill();
+        ctx.font = `bold ${Math.max(12, Math.floor(cellSize * 0.34))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('👣', ptOrig.px, ptOrig.py);
+
+        ctx.beginPath();
+        ctx.arc(ptGood.px, ptGood.py, stoneRadius * 1.12, 0, Math.PI * 2);
+        ctx.strokeStyle = '#2ed573';
+        ctx.lineWidth = 4.5;
+        ctx.stroke();
+        ctx.font = `bold ${Math.max(15, Math.floor(cellSize * 0.42))}px sans-serif`;
+        ctx.fillText('🪄', ptGood.px + stoneRadius * 0.72, ptGood.py - stoneRadius * 0.72);
       }
       ctx.restore();
     }
@@ -2315,7 +2555,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ====== 5. 业务落子与闯关判定 ======
   function executePlayerAction(gx, gy) {
-    if (isReviewMode) return;
+    if (isReviewMode) {
+      if (reviewTryState && reviewTryState.active && !reviewTryState.solved) {
+        handleReviewMagicAttempt(gx, gy);
+      }
+      return;
+    }
     clearHint();
     if (currentMode === 'academy') {
       handlePuzzleMove(gx, gy);
@@ -3054,7 +3299,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try { localStorage.setItem('kids_go_rank_idx', String(ai.currentRankIndex)); } catch (_) {}
             initMatchView();
           },
-          secondaryText: matchMoveLog.length >= 2 ? "📋 查看全盘复盘报告与讲解" : null,
+          secondaryText: matchMoveLog.length >= 2 ? "🕰️ 坐熊猫时光机（领复盘勋章）" : null,
           onSecondary: () => startMatchReview(),
           arenaBadgesText: openEarnedArenaBadges ? `✨ 旋转欣赏新勋章 (${arenaEval.newlyEarned.length}枚)` : null,
           onArenaBadges: openEarnedArenaBadges
@@ -3066,12 +3311,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         showVictoryModal({
           title: "🏆 对局大获全胜！",
-          desc: `太棒啦！${reason}${extraNotice}${arenaEval.reportText}\n全盘妙招与可改进点已生成复盘报告，点击下方即可查看讲解！`,
+          desc: `太棒啦！${reason}${extraNotice}${arenaEval.reportText}\n坐上熊猫时光机看看你的神仙一招、玩变魔术还能点亮 3D 复盘勋章哦！`,
           actionText: "再来一局",
           onAction: () => {
             resetMatch();
           },
-          secondaryText: matchMoveLog.length >= 2 ? "📋 查看全盘复盘报告与讲解" : null,
+          secondaryText: matchMoveLog.length >= 2 ? "🕰️ 坐熊猫时光机（领复盘勋章）" : null,
           onSecondary: () => startMatchReview(),
           arenaBadgesText: openEarnedArenaBadges ? `✨ 旋转欣赏新勋章 (${arenaEval.newlyEarned.length}枚)` : null,
           onArenaBadges: openEarnedArenaBadges
@@ -3081,7 +3326,7 @@ document.addEventListener('DOMContentLoaded', () => {
       saveProgress();
       renderBadges();
       SoundEffects.playGentleError();
-      const hintText = "差一点点就赢啦！点击下方复盘报告，看看有哪些妙招和可以改进的地方吧！";
+      const hintText = "差一点点就赢啦！坐上熊猫时光机玩个小魔术，不仅能变强还能领 3D 复盘勋章哦！";
       if (VoiceNarrator.isEnabled()) {
         VoiceNarrator.speakMatchEvent('match_lose', hintText);
       }
@@ -3092,7 +3337,7 @@ document.addEventListener('DOMContentLoaded', () => {
         onAction: () => {
           resetMatch();
         },
-        secondaryText: matchMoveLog.length >= 2 ? "📋 查看全盘复盘报告与讲解" : null,
+        secondaryText: matchMoveLog.length >= 2 ? "🕰️ 坐熊猫时光机（领复盘勋章）" : null,
         onSecondary: () => startMatchReview(),
         arenaBadgesText: openEarnedArenaBadges ? `✨ 旋转欣赏新勋章 (${arenaEval.newlyEarned.length}枚)` : null,
         onArenaBadges: openEarnedArenaBadges
@@ -3755,7 +4000,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // 渲染荣誉徽章馆（围地竞技场 4 维 16 枚 + 真 3D 双面立体勋章 + 庄园法宝 + 六大专题皇冠 + 趣味挑战 + 60 关技能）
+  // 渲染荣誉徽章馆（围地竞技场 5 维 20 枚 + 真 3D 双面立体勋章 + 庄园法宝 + 六大专题皇冠 + 趣味挑战 + 60 关技能）
   function renderBadges() {
     ensureTerritoryStats();
     const badgeGrid = document.getElementById('badgeGrid');
@@ -3785,12 +4030,13 @@ document.addEventListener('DOMContentLoaded', () => {
       badgeProgressBar.style.width = `${pct}%`;
     }
 
-    // 0. 围地竞技场战绩看板与 4 维 16 枚专属勋章
+    // 0. 围地竞技场战绩看板与 5 维 20 枚专属勋章
     const tStats = userProgress.territoryStats;
     const statPlaysEl = document.getElementById('arenaStatPlays');
     const statWinsEl = document.getElementById('arenaStatWins');
     const statMarginEl = document.getElementById('arenaStatMargin');
     const statThinkEl = document.getElementById('arenaStatThink');
+    const statReviewEl = document.getElementById('arenaStatReview');
     const nextTargetBar = document.getElementById('arenaNextTargetBar');
 
     if (statPlaysEl) statPlaysEl.textContent = `${tStats.gamesPlayed} 盘`;
@@ -3800,6 +4046,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const totalMins = Math.floor((tStats.totalThinkSeconds || 0) / 60);
       const remSecs = (tStats.totalThinkSeconds || 0) % 60;
       statThinkEl.textContent = totalMins > 0 ? `${totalMins} 分 ${remSecs} 秒` : `${remSecs} 秒`;
+    }
+    if (statReviewEl) {
+      statReviewEl.textContent = `${tStats.reviewsCompleted || 0} 盘 / 改写 ${tStats.reviewMagicFound || 0} 招`;
     }
     if (nextTargetBar) {
       nextTargetBar.textContent = getNextArenaBadgeHint();
@@ -4183,15 +4432,503 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
   }
 
-  // 局后“全盘深度复盘总结与互动精讲”单步跳转控制器
+  // 停止“棋局小电影”自动播放定时器
+  function stopReviewAutoPlay() {
+    if (reviewAutoPlayTimer) {
+      clearInterval(reviewAutoPlayTimer);
+      reviewAutoPlayTimer = null;
+    }
+    if (btnReviewAutoPlay) {
+      btnReviewAutoPlay.innerHTML = '<span>🎬</span> 看庄园怎么长大的';
+    }
+  }
+
+  // 儿童大白话故事语音朗读（复用已有离线音频或浏览器 TTS，绝不发 /api/tts）
+  function speakReviewStoryText(clipName, text, isManual = false) {
+    reviewLastSpeechClip = clipName || null;
+    reviewLastSpeechText = text || '';
+    if (!text) return;
+    if (!isManual && !VoiceNarrator.isEnabled()) return;
+    if (clipName && typeof VoiceNarrator.speakReview === 'function') {
+      VoiceNarrator.speakReview(clipName, text, isManual);
+    } else if (typeof VoiceNarrator.speak === 'function') {
+      VoiceNarrator.speak(text, isManual);
+    }
+  }
+
+  // 为小朋友提炼「绘本 3 步小故事」页（①夸夸高光 → ②时光机变魔术 1~2 处 → ③寻宝成功领贴纸与3D勋章）
+  function buildReviewStorySlides(data, moveLog) {
+    const slides = [];
+    const highlights = (data && Array.isArray(data.highlights)) ? data.highlights : [];
+    const mistakes = (data && Array.isArray(data.mistakes)) ? data.mistakes : [];
+
+    // 第 1 站：夸夸神仙一招
+    if (highlights.length > 0) {
+      slides.push({
+        kind: 'highlight',
+        dotLabel: '🌟 高光',
+        item: highlights[0]
+      });
+    } else {
+      // 无显式高光时，找出孩子下的最后一手并温柔表扬
+      const lastBlack = [...moveLog].reverse().find(m => m.color === BLACK && !m.isPass) || moveLog[moveLog.length - 1];
+      slides.push({
+        kind: 'highlight_fallback',
+        dotLabel: '🌟 勇敢',
+        entry: lastBlack
+      });
+    }
+
+    // 第 2 站：时光机变魔术（精选最多 2 处，不贪多不疲劳）
+    const selectedMagic = mistakes.slice(0, 2);
+    if (selectedMagic.length > 0) {
+      selectedMagic.forEach((ms, idx) => {
+        slides.push({
+          kind: 'magic',
+          dotLabel: selectedMagic.length > 1 ? `🪄 魔法${idx + 1}` : '🪄 时光机',
+          item: ms
+        });
+      });
+    } else {
+      slides.push({
+        kind: 'perfect',
+        dotLabel: '🏆 零漏招'
+      });
+    }
+
+    // 第 3 站：寻宝成功 · 颁贴纸与 3D 勋章
+    slides.push({
+      kind: 'reward',
+      dotLabel: '🏅 领勋章'
+    });
+
+    return slides;
+  }
+
+  function renderReviewStoryDots() {
+    if (!reviewStoryDots) return;
+    reviewStoryDots.innerHTML = '';
+    reviewStorySlides.forEach((slide, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isDone = idx < reviewStoryIndex || (slide.kind === 'magic' && slide.item && reviewSolvedMoves.has(slide.item.moveNum));
+      btn.className = `review-story-dot${idx === reviewStoryIndex ? ' active' : ''}${isDone && idx !== reviewStoryIndex ? ' done' : ''}`;
+      btn.textContent = `${idx + 1}. ${slide.dotLabel}`;
+      btn.onclick = () => {
+        SoundEffects.playClick();
+        renderReviewStorySlide(idx);
+      };
+      reviewStoryDots.appendChild(btn);
+    });
+  }
+
+  // 渲染绘本故事的当前一页
+  function renderReviewStorySlide(slideIdx, opts = {}) {
+    if (!isReviewMode || !reviewData || reviewStorySlides.length === 0) return;
+    stopReviewAutoPlay();
+    reviewStoryIndex = Math.max(0, Math.min(slideIdx, reviewStorySlides.length - 1));
+    const slide = reviewStorySlides[reviewStoryIndex];
+    const isLastSlide = reviewStoryIndex === reviewStorySlides.length - 1;
+    reviewTryState = null;
+    reviewHighlight = null;
+
+    if (reviewStorySubactions) reviewStorySubactions.style.display = 'none';
+    if (btnReviewStorySecondary) {
+      btnReviewStorySecondary.style.display = 'none';
+      btnReviewStorySecondary.className = 'btn-story-helper';
+    }
+    if (btnReviewAutoPlay) btnReviewAutoPlay.style.display = 'none';
+
+    if (slide.kind === 'highlight' && slide.item) {
+      const hl = slide.item;
+      const entry = matchMoveLog[hl.logIndex] || matchMoveLog[hl.moveNum - 1];
+      if (entry) {
+        reviewCursor = entry.moveNum;
+        engine.loadBoard(entry.boardAfter, entry.color === BLACK ? WHITE : BLACK);
+        engine.capturedStones = { ...(entry.capturedAfter || { 1: 0, 2: 0 }) };
+        reviewHighlight = { type: 'best', x: entry.x, y: entry.y };
+      }
+      const praise = hl.kidPraise || hl.explanation;
+      if (petSpeech) petSpeech.textContent = `🌟 ${praise}`;
+      if (reviewStoryCard) {
+        reviewStoryCard.className = 'review-story-card stage-highlight';
+        reviewStoryCard.innerHTML = `
+          <span class="review-story-badge">🌟 第 ${reviewStoryIndex + 1} 站 · 夸夸神仙一招</span>
+          <h4 class="review-story-title">${hl.kidTitle || '🌟 超棒的闪光一招！'}</h4>
+          <p class="review-story-text">${praise}</p>
+        `;
+      }
+      if (btnReviewStoryPrimary) {
+        const nextSlide = reviewStorySlides[reviewStoryIndex + 1];
+        btnReviewStoryPrimary.innerHTML = nextSlide && nextSlide.kind === 'magic'
+          ? '<span>🪄</span> 去玩时光机魔法！'
+          : '<span>👉</span> 下一个惊喜！';
+      }
+      if (!opts.silent) speakReviewStoryText('review_best', praise, false);
+    } else if (slide.kind === 'highlight_fallback') {
+      const entry = slide.entry || matchMoveLog[matchMoveLog.length - 1];
+      if (entry) {
+        reviewCursor = entry.moveNum;
+        engine.loadBoard(entry.boardAfter, entry.color === BLACK ? WHITE : BLACK);
+        engine.capturedStones = { ...(entry.capturedAfter || { 1: 0, 2: 0 }) };
+        if (!entry.isPass && typeof entry.x === 'number') {
+          reviewHighlight = { type: 'best', x: entry.x, y: entry.y };
+        }
+      }
+      const praise = '你坚持认真下完了这盘棋，每一步都在勇敢守护自己的小庄园！';
+      if (petSpeech) petSpeech.textContent = `🌟 ${praise}`;
+      if (reviewStoryCard) {
+        reviewStoryCard.className = 'review-story-card stage-highlight';
+        reviewStoryCard.innerHTML = `
+          <span class="review-story-badge">🌟 第 ${reviewStoryIndex + 1} 站 · 勇敢小棋手</span>
+          <h4 class="review-story-title">🌟 认真思考最棒啦！</h4>
+          <p class="review-story-text">${praise}</p>
+        `;
+      }
+      if (btnReviewStoryPrimary) {
+        btnReviewStoryPrimary.innerHTML = '<span>🪄</span> 去玩时光机魔法！';
+      }
+      if (!opts.silent) speakReviewStoryText('review_no_mistake', praise, false);
+    } else if (slide.kind === 'magic' && slide.item) {
+      const ms = slide.item;
+      const entryIdx = (typeof ms.logIndex === 'number' && matchMoveLog[ms.logIndex]) ? ms.logIndex : (ms.moveNum - 1);
+      const entry = matchMoveLog[entryIdx];
+      const prevEntry = entryIdx > 0 ? matchMoveLog[entryIdx - 1] : null;
+      const solvedCoord = reviewSolvedMoves.get(ms.moveNum) || null;
+      const alreadySolved = Boolean(solvedCoord);
+      if (entry) {
+        reviewCursor = entry.moveNum;
+        engine.loadBoard(entry.boardBefore, BLACK);
+        engine.capturedStones = { ...((prevEntry && prevEntry.capturedAfter) || entry.capturedBefore || { 1: 0, 2: 0 }) };
+      }
+
+      if (alreadySolved) {
+        const showX = typeof solvedCoord.x === 'number' ? solvedCoord.x : ms.betterX;
+        const showY = typeof solvedCoord.y === 'number' ? solvedCoord.y : ms.betterY;
+        if (engine.testMove(showX, showY, BLACK).valid) {
+          engine.play(showX, showY, BLACK);
+        }
+        reviewHighlight = { type: 'magic_solved', x: ms.x, y: ms.y, betterX: showX, betterY: showY };
+        reviewTryState = { active: false, mistake: ms, attempts: 1, showHintRing: false, solved: true };
+        const succ = ms.kidSuccess || '变魔术成功！这招让你的小庄园变大好多！';
+        if (petSpeech) petSpeech.textContent = `🪄 ${succ}`;
+        if (reviewStoryCard) {
+          reviewStoryCard.className = 'review-story-card stage-magic solved';
+          reviewStoryCard.innerHTML = `
+            <span class="review-story-badge">✅ 魔法已点亮 · 收获 +${ms.estGainMu || 4} 目</span>
+            <h4 class="review-story-title">🪄 变魔术大成功！</h4>
+            <p class="review-story-text">${succ}</p>
+            <div class="review-story-tip-pill">👀 看看棋盘上发光的绿圈，是不是比刚才的脚印 👣 更威风？</div>
+          `;
+        }
+        if (btnReviewStoryPrimary) {
+          btnReviewStoryPrimary.innerHTML = reviewStoryIndex + 1 < reviewStorySlides.length - 1
+            ? '<span>🪄</span> 玩下一个魔法！'
+            : '<span>🎁</span> 太棒了，去领贴纸和勋章！';
+        }
+      } else {
+        reviewTryState = {
+          active: true,
+          mistake: ms,
+          attempts: 0,
+          showHintRing: false,
+          solved: false
+        };
+        reviewHighlight = {
+          type: 'magic_try',
+          x: ms.x,
+          y: ms.y,
+          betterX: ms.betterX,
+          betterY: ms.betterY,
+          showHintRing: false
+        };
+        const q = ms.kidQuestion || '坐上时光机啦！刚才下在脚印那里，棋盘上藏着更厉害的一招，快点棋盘找找看！';
+        if (petSpeech) petSpeech.textContent = `🪄 ${q}`;
+        if (reviewStoryCard) {
+          reviewStoryCard.className = 'review-story-card stage-magic';
+          reviewStoryCard.innerHTML = `
+            <span class="review-story-badge">🪄 第 ${reviewStoryIndex + 1} 站 · 时光机变魔术</span>
+            <h4 class="review-story-title">🔮 ${ms.magicTitle || '找出藏起来的魔法一招！'}</h4>
+            <p class="review-story-text">${q}</p>
+            <div class="review-story-tip-pill">👆 直接点棋盘试试看！（👣 是刚才下的位置）</div>
+          `;
+        }
+        if (btnReviewStoryPrimary) {
+          btnReviewStoryPrimary.innerHTML = '<span>👀</span> 让熊猫直接变给我看';
+        }
+        if (reviewStorySubactions && btnReviewStorySecondary) {
+          reviewStorySubactions.style.display = 'flex';
+          btnReviewStorySecondary.style.display = 'inline-flex';
+          btnReviewStorySecondary.innerHTML = '<span>⏭️</span> 先跳过，看下一站';
+        }
+        if (!opts.silent) speakReviewStoryText('review_mistake', q, false);
+      }
+    } else if (slide.kind === 'perfect') {
+      const lastEntry = matchMoveLog[matchMoveLog.length - 1];
+      if (lastEntry) {
+        reviewCursor = lastEntry.moveNum;
+        engine.loadBoard(lastEntry.boardAfter, lastEntry.color === BLACK ? WHITE : BLACK);
+        engine.capturedStones = { ...(lastEntry.capturedAfter || { 1: 0, 2: 0 }) };
+      }
+      const msg = '哇塞！一整盘都没被时光机挑出大漏招，你就像稳重的小小围棋守门员！';
+      if (petSpeech) petSpeech.textContent = `🏆 ${msg}`;
+      if (reviewStoryCard) {
+        reviewStoryCard.className = 'review-story-card stage-highlight';
+        reviewStoryCard.innerHTML = `
+          <span class="review-story-badge">🏆 零漏招彩蛋</span>
+          <h4 class="review-story-title">✨ 时光机都挑不出毛病！</h4>
+          <p class="review-story-text">${msg}</p>
+        `;
+      }
+      if (btnReviewStoryPrimary) {
+        btnReviewStoryPrimary.innerHTML = '<span>🎁</span> 去领贴纸和 3D 勋章！';
+      }
+      if (!opts.silent) speakReviewStoryText('review_no_mistake', msg, false);
+    } else if (slide.kind === 'reward') {
+      const lastEntry = matchMoveLog[matchMoveLog.length - 1];
+      if (lastEntry) {
+        reviewCursor = lastEntry.moveNum;
+        engine.loadBoard(lastEntry.boardAfter, lastEntry.color === BLACK ? WHITE : BLACK);
+        engine.capturedStones = { ...(lastEntry.capturedAfter || { 1: 0, 2: 0 }) };
+      }
+
+      // 到达终点站：满足围地对局 >= 6 手时记入有效复盘次数并触发 3D 勋章判定
+      const canCountReview = !isCaptureGameMode && matchMoveLog.length >= 6;
+      const isPerfect = (reviewData.mistakes || []).length === 0;
+      if (canCountReview && !reviewSessionCounted) {
+        reviewSessionCounted = true;
+        evaluateReviewArenaBadges({ completedReview: true, magicFoundDelta: 0, isPerfectReview: isPerfect });
+      }
+
+      const stickers = (reviewData.summary && Array.isArray(reviewData.summary.stickers))
+        ? reviewData.summary.stickers
+        : [{ icon: '⭐', label: '复盘小明星', tone: 'gold' }];
+      const cheer = (reviewData.summary && reviewData.summary.kidCheer)
+        || '你已经完成这盘棋的寻宝故事啦，越来越像小大师咯！';
+      const nextRevInfo = getNextReviewBadgeInfo();
+      const pct = Math.min(100, Math.round((nextRevInfo.prog.ratio || 0) * 100));
+      const medalLine = nextRevInfo.allUnlocked
+        ? '🏆 全部 4 枚复盘 3D 勋章已集齐！'
+        : `下一枚 3D 勋章：${nextRevInfo.badge.icon} ${nextRevInfo.badge.name}`;
+
+      if (petSpeech) petSpeech.textContent = `🎉 ${cheer}`;
+      if (reviewStoryCard) {
+        reviewStoryCard.className = 'review-story-card stage-reward';
+        const stickersHtml = stickers.map(st =>
+          `<span class="review-sticker-pill tone-${st.tone || 'gold'}">${st.icon} ${st.label}</span>`
+        ).join('');
+        const shortGameNote = !isCaptureGameMode && matchMoveLog.length < 6
+          ? '<div class="review-story-tip-pill">💡 下满 6 手再来坐时光机，就能给 3D 复盘勋章充能哦！</div>'
+          : '';
+        reviewStoryCard.innerHTML = `
+          <span class="review-story-badge">🎉 寻宝大成功 · 获颁贴纸</span>
+          <h4 class="review-story-title">🏅 本局成长小贴纸</h4>
+          <div class="review-stickers-row">${stickersHtml}</div>
+          <p class="review-story-text">${cheer}</p>
+          <div class="review-medal-progress">
+            <div class="review-medal-progress-head">
+              <span>${medalLine}</span>
+              <span>${nextRevInfo.prog.text}</span>
+            </div>
+            <div class="review-medal-track">
+              <div class="review-medal-fill" style="width: ${pct}%;"></div>
+            </div>
+          </div>
+          ${shortGameNote}
+        `;
+      }
+      if (btnReviewStoryPrimary) {
+        btnReviewStoryPrimary.innerHTML = '<span>🔄</span> 太好玩了，再来一局！';
+      }
+      if (reviewStorySubactions) {
+        reviewStorySubactions.style.display = 'flex';
+      }
+      if (btnReviewStorySecondary) {
+        btnReviewStorySecondary.style.display = 'inline-flex';
+        if (reviewSessionEarnedBadges.length > 0) {
+          btnReviewStorySecondary.className = 'btn-story-helper highlight-medal';
+          btnReviewStorySecondary.innerHTML = `<span>✨</span> 去转新 3D 勋章 (${reviewSessionEarnedBadges.length}枚)`;
+        } else {
+          btnReviewStorySecondary.className = 'btn-story-helper';
+          btnReviewStorySecondary.innerHTML = '<span>🏅</span> 看我的 3D 复盘勋章';
+        }
+      }
+      if (btnReviewAutoPlay) {
+        btnReviewAutoPlay.style.display = 'inline-flex';
+      }
+      if (!opts.silent) speakReviewStoryText('review_best', cheer, false);
+    }
+
+    renderReviewStoryDots();
+    renderReviewChart();
+    renderReviewItemsList(reviewCursor);
+    updateCachedInfluence();
+    updateScoreDisplay();
+    drawBoard();
+
+    if (isLastSlide && !opts.silent && typeof SoundEffects.playMagicSparkle === 'function') {
+      SoundEffects.playMagicSparkle();
+    }
+  }
+
+  // 小朋友在时光机模式下直接点击棋盘找魔法招
+  function handleReviewMagicAttempt(gx, gy) {
+    if (!reviewTryState || !reviewTryState.active || !reviewTryState.mistake) return;
+    const ms = reviewTryState.mistake;
+    if (!engine.testMove(gx, gy, BLACK).valid) {
+      SoundEffects.playGentleError();
+      if (petSpeech) petSpeech.textContent = '这里已经有棋子或不能落子哦，换个空位点点看！';
+      return;
+    }
+
+    const accepted = Array.isArray(ms.acceptedMoves) && ms.acceptedMoves.length > 0
+      ? ms.acceptedMoves
+      : [{ x: ms.betterX, y: ms.betterY }];
+    const isHit = accepted.some(m => m.x === gx && m.y === gy);
+
+    if (isHit) {
+      engine.play(gx, gy, BLACK);
+      // 自动点亮势力光晕，让小朋友亲眼看见地盘变大了
+      if (!isCaptureGameMode) {
+        isRadarEnabled = true;
+        syncSettingsToggles();
+      }
+      reviewTryState.active = false;
+      reviewTryState.solved = true;
+      reviewHighlight = { type: 'magic_solved', x: ms.x, y: ms.y, betterX: gx, betterY: gy };
+      const isFirstSolveThisMove = !reviewSolvedMoves.has(ms.moveNum);
+      reviewSolvedMoves.set(ms.moveNum, { x: gx, y: gy });
+
+      if (typeof SoundEffects.playMagicSparkle === 'function') {
+        SoundEffects.playMagicSparkle();
+      } else {
+        SoundEffects.playSuccess();
+      }
+
+      if (isFirstSolveThisMove && !isCaptureGameMode) {
+        evaluateReviewArenaBadges({ completedReview: false, magicFoundDelta: 1, isPerfectReview: false });
+      }
+
+      const succ = ms.kidSuccess || `变魔术成功！这招让你的小庄园一下子多了约 ${ms.estGainMu || 4} 目！`;
+      if (petSpeech) petSpeech.textContent = `🪄 ${succ}`;
+      if (reviewStoryCard) {
+        reviewStoryCard.className = 'review-story-card stage-magic solved';
+        reviewStoryCard.innerHTML = `
+          <span class="review-story-badge">🎉 亲手点亮魔法！+${ms.estGainMu || 4} 目</span>
+          <h4 class="review-story-title">🪄 哇塞！变魔术成功啦！</h4>
+          <p class="review-story-text">${succ}</p>
+          <div class="review-story-tip-pill">🌟 已自动为你点亮地盘颜色，快看看庄园是不是变大了！</div>
+        `;
+      }
+      if (btnReviewStoryPrimary) {
+        btnReviewStoryPrimary.innerHTML = reviewStoryIndex + 1 < reviewStorySlides.length - 1
+          ? '<span>🪄</span> 玩下一个魔法！'
+          : '<span>🎁</span> 太棒了，去领贴纸和勋章！';
+      }
+      if (reviewStorySubactions) reviewStorySubactions.style.display = 'none';
+      renderReviewStoryDots();
+      updateCachedInfluence();
+      updateScoreDisplay();
+      drawBoard();
+      speakReviewStoryText('review_best', succ, true);
+    } else {
+      reviewTryState.attempts += 1;
+      reviewTryState.showHintRing = true;
+      reviewHighlight = {
+        type: 'magic_try',
+        x: ms.x,
+        y: ms.y,
+        betterX: ms.betterX,
+        betterY: ms.betterY,
+        showHintRing: true
+      };
+      SoundEffects.playClick();
+      const hint = ms.kidHint || '差点就找到宝藏啦！偷偷提示你：点棋盘上闪闪发光的金色圈圈 ✨ 试试！';
+      if (petSpeech) petSpeech.textContent = `💡 ${hint}`;
+      if (reviewStoryCard) {
+        const tipEl = reviewStoryCard.querySelector('.review-story-tip-pill');
+        if (tipEl) tipEl.textContent = `✨ ${hint}`;
+      }
+      drawBoard();
+      speakReviewStoryText('hint_coach', hint, false);
+    }
+  }
+
+  // 一键“让熊猫变给我看”动画演示魔法招
+  function revealReviewMagicAnswer() {
+    if (!reviewTryState || !reviewTryState.mistake) return;
+    const ms = reviewTryState.mistake;
+    if (engine.testMove(ms.betterX, ms.betterY, BLACK).valid) {
+      engine.play(ms.betterX, ms.betterY, BLACK);
+    }
+    if (!isCaptureGameMode) {
+      isRadarEnabled = true;
+      syncSettingsToggles();
+    }
+    reviewTryState.active = false;
+    reviewTryState.solved = true;
+    reviewHighlight = { type: 'magic_solved', x: ms.x, y: ms.y, betterX: ms.betterX, betterY: ms.betterY };
+    SoundEffects.playStone();
+    if (typeof SoundEffects.playMagicSparkle === 'function') {
+      SoundEffects.playMagicSparkle();
+    }
+    const demoText = `看！熊猫把棋子下在绿圈 🪄 这里，庄园瞬间多护住约 ${ms.estGainMu || 4} 目！下次你也试试这招哦！`;
+    if (petSpeech) petSpeech.textContent = `🐼 ${demoText}`;
+    if (reviewStoryCard) {
+      reviewStoryCard.className = 'review-story-card stage-magic solved';
+      reviewStoryCard.innerHTML = `
+        <span class="review-story-badge">🐼 熊猫魔法示范</span>
+        <h4 class="review-story-title">✨ 原来宝藏在这里！</h4>
+        <p class="review-story-text">${demoText}</p>
+      `;
+    }
+    if (btnReviewStoryPrimary) {
+      btnReviewStoryPrimary.innerHTML = reviewStoryIndex + 1 < reviewStorySlides.length - 1
+        ? '<span>🪄</span> 看下一个魔法！'
+        : '<span>🎁</span> 去领贴纸和勋章！';
+    }
+    if (reviewStorySubactions) reviewStorySubactions.style.display = 'none';
+    updateCachedInfluence();
+    updateScoreDisplay();
+    drawBoard();
+    speakReviewStoryText('review_best', demoText, true);
+  }
+
+  // 🎬 棋局小电影：自动快进重温庄园成长过程
+  function toggleReviewAutoPlay() {
+    if (!isReviewMode || matchMoveLog.length === 0) return;
+    if (reviewAutoPlayTimer) {
+      stopReviewAutoPlay();
+      return;
+    }
+    if (!isCaptureGameMode) {
+      isRadarEnabled = true;
+      syncSettingsToggles();
+    }
+    let playIdx = 1;
+    if (btnReviewAutoPlay) btnReviewAutoPlay.innerHTML = '<span>⏸️</span> 暂停小电影';
+    renderReviewStep(playIdx);
+    reviewAutoPlayTimer = setInterval(() => {
+      playIdx += 1;
+      if (playIdx > matchMoveLog.length) {
+        stopReviewAutoPlay();
+        if (petSpeech) petSpeech.textContent = '🎬 棋局小电影播放完啦！你的小庄园一步步长大真好看！';
+        return;
+      }
+      renderReviewStep(playIdx);
+    }, 550);
+  }
+
+  // 局后“全盘深度复盘总结与互动精讲”单步跳转控制器（家长自由翻看区 & 小电影使用）
   function renderReviewStep(stepIdx) {
     if (!isReviewMode || matchMoveLog.length === 0) return;
     reviewCursor = Math.max(0, Math.min(stepIdx, matchMoveLog.length));
     reviewHighlight = null;
+    reviewTryState = null;
 
     if (reviewCursor === 0) {
       engine.reset(matchMoveLog[0].boardBefore.length);
-      petSpeech.textContent = `🔍 复盘第 0 手（开局前）—— 共 ${matchMoveLog.length} 手，点击右侧【失误/妙招/转折】清单或【⏭️ 下一手】查看逐手精讲！`;
+      petSpeech.textContent = `🔍 复盘第 0 手（开局前）—— 共 ${matchMoveLog.length} 手，点击【⏭️ 下一手】即可逐手翻看！`;
     } else {
       const entry = matchMoveLog[reviewCursor - 1];
       engine.loadBoard(entry.boardAfter, entry.color === BLACK ? WHITE : BLACK);
@@ -4210,9 +4947,9 @@ document.addEventListener('DOMContentLoaded', () => {
           betterY: ms.betterY
         };
         if (ms.lessonId) {
-          renderSpeechWithLessonLink(`💦 【${ms.mistakeType}】${ms.explanation}`, ms.lessonId, `第${ms.lessonId}关技巧`, false);
+          renderSpeechWithLessonLink(`🔮 【${ms.magicTitle || ms.mistakeType}】${ms.explanation}`, ms.lessonId, `第${ms.lessonId}关技巧`, false);
         } else {
-          petSpeech.textContent = `💦 【${ms.mistakeType}】${ms.explanation}`;
+          petSpeech.textContent = `🔮 【${ms.magicTitle || ms.mistakeType}】${ms.explanation}`;
         }
       } else if (hl) {
         reviewHighlight = { type: 'best', x: entry.x, y: entry.y };
@@ -4223,7 +4960,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       } else if (tp) {
         reviewHighlight = { type: 'turning', x: entry.x, y: entry.y };
-        petSpeech.textContent = `🌊 【局势转折】${tp.explanation}`;
+        petSpeech.textContent = `🎢 【精彩反转】${tp.explanation}`;
       } else {
         const who = entry.color === BLACK ? '⚫ 黑棋' : '⚪ 白棋';
         petSpeech.textContent = entry.isPass
@@ -4243,43 +4980,42 @@ document.addEventListener('DOMContentLoaded', () => {
     if (matchMoveLog.length === 0) return;
     clearAITimer();
     clearHint();
+    stopReviewAutoPlay();
     isReviewMode = true;
+    reviewSolvedMoves = new Map();
+    reviewSessionCounted = false;
+    reviewSessionEarnedBadges = [];
     reviewData = ai.analyzeMatchReview(matchMoveLog, isCaptureGameMode);
     userProgress.reviewUsedCount = (userProgress.reviewUsedCount || 0) + 1;
     awardSpecialBadge('小小复盘家');
     if (matchControls) matchControls.style.display = 'none';
     if (reviewControls) reviewControls.style.display = 'flex';
+    // 默认收起“家长自由翻看”抽屉，确保小朋友只看到极简绘本 3 步故事卡
+    if (reviewDetailDrawer) reviewDetailDrawer.style.display = 'none';
+    if (btnToggleReviewDetail) btnToggleReviewDetail.setAttribute('aria-expanded', 'false');
+    if (reviewDetailArrow) reviewDetailArrow.textContent = '▾';
     syncBodyModeClasses();
     resizeCanvas();
 
     if (petAvatar) petAvatar.textContent = '🐼';
-    if (petName) petName.textContent = '熊猫复盘导师';
-    if (petRank) petRank.textContent = '全盘精讲';
+    if (petName) petName.textContent = '熊猫时光机';
+    if (petRank) petRank.textContent = '绘本复盘';
 
-    // 默认优先展示【💦 失误清单】以便孩子重点改错；无失误时展示【🌟 妙招清单】
-    activeReviewTab = (reviewData.mistakes && reviewData.mistakes.length > 0) ? 'mistakes' : 'highlights';
+    // 家长抽屉默认也优先停在【🌟 高光】而非失误
+    activeReviewTab = 'highlights';
     renderReviewReportSummary();
 
-    const firstJump = (reviewData.mistakes && reviewData.mistakes[0])
-      ? reviewData.mistakes[0].moveNum
-      : ((reviewData.highlights && reviewData.highlights[0]) ? reviewData.highlights[0].moveNum : matchMoveLog.length);
-    renderReviewStep(firstJump);
-
-    if (VoiceNarrator.isEnabled()) {
-      if (reviewData.worstMove) {
-        VoiceNarrator.speakReview('review_mistake', reviewData.worstMove.comment, true);
-      } else if (reviewData.bestMove) {
-        VoiceNarrator.speakReview('review_best', reviewData.bestMove.comment, true);
-      } else {
-        VoiceNarrator.speakReview('review_no_mistake', "这一局你下得非常稳健，几乎没有明显失误哦！", true);
-      }
-    }
+    reviewStorySlides = buildReviewStorySlides(reviewData, matchMoveLog);
+    renderReviewStorySlide(0);
   }
 
   function exitMatchReview() {
+    stopReviewAutoPlay();
     isReviewMode = false;
     reviewData = null;
     reviewHighlight = null;
+    reviewTryState = null;
+    reviewStorySlides = [];
     if (reviewControls) reviewControls.style.display = 'none';
     if (currentMode === 'match' && matchControls) {
       matchControls.style.display = 'flex';
@@ -4293,9 +5029,12 @@ document.addEventListener('DOMContentLoaded', () => {
     clearAITimer();
     clearHint();
     clearFollowUpTimers();
+    stopReviewAutoPlay();
     isReviewMode = false;
     reviewData = null;
     reviewHighlight = null;
+    reviewTryState = null;
+    reviewStorySlides = [];
     matchMoveLog = [];
     telescopeHotspots = [];
     telescopeUsesLeft = 2;
@@ -4364,8 +5103,10 @@ document.addEventListener('DOMContentLoaded', () => {
     academyControls.style.display = 'block';
     matchControls.style.display = 'none';
     if (reviewControls) reviewControls.style.display = 'none';
+    stopReviewAutoPlay();
     isReviewMode = false;
     reviewHighlight = null;
+    reviewTryState = null;
     if (matchSettingsModal) matchSettingsModal.classList.remove('show');
     currentMode = 'academy';
     syncBodyModeClasses();
@@ -4413,8 +5154,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnStartPractice) btnStartPractice.style.display = 'none';
     if (answerRevealBox) answerRevealBox.style.display = 'none';
     if (reviewControls) reviewControls.style.display = 'none';
+    stopReviewAutoPlay();
     isReviewMode = false;
     reviewHighlight = null;
+    reviewTryState = null;
     if (matchSettingsModal) matchSettingsModal.classList.remove('show');
     currentMode = 'badges';
     syncBodyModeClasses();
@@ -4729,6 +5472,77 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  // 绘本 3 步故事：唯一超大主按钮
+  if (btnReviewStoryPrimary) {
+    btnReviewStoryPrimary.onclick = () => {
+      if (!isReviewMode || reviewStorySlides.length === 0) return;
+      SoundEffects.playClick();
+      const slide = reviewStorySlides[reviewStoryIndex];
+      if (slide && slide.kind === 'magic' && reviewTryState && reviewTryState.active && !reviewTryState.solved) {
+        revealReviewMagicAnswer();
+        return;
+      }
+      if (reviewStoryIndex < reviewStorySlides.length - 1) {
+        renderReviewStorySlide(reviewStoryIndex + 1);
+      } else {
+        exitMatchReview();
+      }
+    };
+  }
+
+  // 绘本故事温柔辅助按钮（第2站跳过 / 第3站跳转 3D 复盘勋章馆）
+  if (btnReviewStorySecondary) {
+    btnReviewStorySecondary.onclick = () => {
+      if (!isReviewMode || reviewStorySlides.length === 0) return;
+      SoundEffects.playClick();
+      const slide = reviewStorySlides[reviewStoryIndex];
+      if (slide && slide.kind === 'magic') {
+        renderReviewStorySlide(reviewStoryIndex + 1);
+      } else if (slide && slide.kind === 'reward') {
+        stopReviewAutoPlay();
+        const highlightId = reviewSessionEarnedBadges.length > 0
+          ? reviewSessionEarnedBadges[reviewSessionEarnedBadges.length - 1].id
+          : 'arena_review_1';
+        pendingHighlightArenaBadgeId = highlightId;
+        currentBadgeCategory = 'arena';
+        currentArenaSubFilter = 'review';
+        isReviewMode = false;
+        reviewTryState = null;
+        if (reviewControls) reviewControls.style.display = 'none';
+        if (tabBadges) tabBadges.click();
+      }
+    };
+  }
+
+  // 一键重听当前故事页语音
+  if (btnReviewSpeakAgain) {
+    btnReviewSpeakAgain.onclick = () => {
+      SoundEffects.playClick();
+      if (reviewLastSpeechText) {
+        speakReviewStoryText(reviewLastSpeechClip, reviewLastSpeechText, true);
+      }
+    };
+  }
+
+  // 🎬 棋局小电影按钮
+  if (btnReviewAutoPlay) {
+    btnReviewAutoPlay.onclick = () => {
+      SoundEffects.playClick();
+      toggleReviewAutoPlay();
+    };
+  }
+
+  // 🔎 家长自由翻看每一步折叠抽屉切换
+  if (btnToggleReviewDetail && reviewDetailDrawer) {
+    btnToggleReviewDetail.onclick = () => {
+      SoundEffects.playClick();
+      const isOpen = reviewDetailDrawer.style.display !== 'none';
+      reviewDetailDrawer.style.display = isOpen ? 'none' : 'flex';
+      btnToggleReviewDetail.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+      if (reviewDetailArrow) reviewDetailArrow.textContent = isOpen ? '▾' : '▴';
+    };
+  }
+
   if (btnTabHighlights) {
     btnTabHighlights.onclick = () => {
       SoundEffects.playClick();
@@ -4921,7 +5735,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 围地竞技场 4 维子筛选胶囊切换
+  // 围地竞技场 5 维子筛选胶囊切换
   if (arenaSubFilterBar && typeof arenaSubFilterBar.querySelectorAll === 'function') {
     arenaSubFilterBar.querySelectorAll('.arena-sub-pill').forEach(btn => {
       btn.onclick = () => {

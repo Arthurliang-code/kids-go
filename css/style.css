@@ -2266,7 +2266,299 @@ body.match-mode-active .side-toggles-group {
   }
 }
 
-/* 局后全盘复盘报告 UI */
+/* 局后“熊猫绘本式 3 步故事”极简复盘 UI */
+.review-story-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.review-story-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.review-story-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  background: #f1f2f6;
+  color: #747d8c;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.review-story-dot.active {
+  background: linear-gradient(135deg, #fff5d6, #ffeaa7);
+  color: #b75c00;
+  border-color: #ffa502;
+  box-shadow: 0 3px 10px rgba(255, 165, 2, 0.22);
+}
+
+.review-story-dot.done {
+  background: #e6ffef;
+  color: #16a085;
+  border-color: rgba(46, 213, 115, 0.45);
+}
+
+.btn-story-speak {
+  border: 2px solid #ffe0a3;
+  background: #fffaf0;
+  color: #c86400;
+  border-radius: 999px;
+  padding: 6px 12px;
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.btn-story-speak:hover {
+  background: #ffefc8;
+  transform: scale(1.03);
+}
+
+.review-story-card {
+  background: linear-gradient(155deg, #fffdf7 0%, #fff6e0 100%);
+  border: 2.5px solid #ffd27d;
+  border-radius: 20px;
+  padding: 14px 16px;
+  box-shadow: 0 8px 20px rgba(255, 165, 2, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-story-card.stage-highlight {
+  background: linear-gradient(155deg, #f4fff8 0%, #e6fff0 100%);
+  border-color: #7bed9f;
+  box-shadow: 0 8px 20px rgba(46, 213, 115, 0.14);
+}
+
+.review-story-card.stage-magic {
+  background: linear-gradient(155deg, #fffbf2 0%, #fff0d6 100%);
+  border-color: #ffa502;
+}
+
+.review-story-card.stage-magic.solved {
+  background: linear-gradient(155deg, #f3fff8 0%, #dfffe9 100%);
+  border-color: #2ed573;
+}
+
+.review-story-card.stage-reward {
+  background: linear-gradient(155deg, #fff9ec 0%, #ffedc7 100%);
+  border-color: #ffb142;
+}
+
+.review-story-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 900;
+  background: rgba(255, 255, 255, 0.85);
+  color: #d35400;
+  border: 1.5px solid rgba(255, 165, 2, 0.35);
+}
+
+.review-story-card.stage-highlight .review-story-badge,
+.review-story-card.stage-magic.solved .review-story-badge {
+  color: #16a085;
+  border-color: rgba(46, 213, 115, 0.45);
+}
+
+.review-story-title {
+  font-size: 20px;
+  font-weight: 900;
+  color: #2f3542;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.review-story-text {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: #2f3542;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.review-story-tip-pill {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1.5px dashed #ffa502;
+  border-radius: 14px;
+  padding: 9px 12px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #c86400;
+  line-height: 1.45;
+}
+
+.review-story-card.stage-magic.solved .review-story-tip-pill {
+  border-color: #2ed573;
+  color: #138d58;
+}
+
+.review-stickers-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.review-sticker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 900;
+  background: #ffffff;
+  color: #2f3542;
+  border: 2px solid #ffd27d;
+  box-shadow: 0 3px 8px rgba(255, 165, 2, 0.14);
+}
+
+.review-sticker-pill.tone-green {
+  border-color: #7bed9f;
+  background: #f2fff6;
+  color: #138d58;
+}
+
+.review-sticker-pill.tone-purple {
+  border-color: #c8a2ff;
+  background: #f9f3ff;
+  color: #6c3ce9;
+}
+
+.review-sticker-pill.tone-blue {
+  border-color: #74b9ff;
+  background: #f0f8ff;
+  color: #0984e3;
+}
+
+.review-medal-progress {
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 14px;
+  padding: 10px 12px;
+  border: 1.5px solid rgba(255, 165, 2, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.review-medal-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #b75c00;
+}
+
+.review-medal-track {
+  height: 10px;
+  background: #f1f2f6;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.review-medal-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ffa502, #2ed573);
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.btn-story-main {
+  min-height: 54px !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  border-radius: 18px !important;
+  box-shadow: 0 6px 16px rgba(46, 213, 115, 0.3) !important;
+}
+
+.review-story-subactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-story-helper {
+  flex: 1 1 130px;
+  min-height: 44px;
+  border-radius: 14px;
+  border: 2px solid #dfe4ea;
+  background: #ffffff;
+  color: #2f3542;
+  font-size: 15px;
+  font-weight: 800;
+  padding: 8px 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.16s ease;
+}
+
+.btn-story-helper:hover {
+  border-color: #ffa502;
+  background: #fffaf0;
+}
+
+.btn-story-helper.highlight-medal {
+  border-color: #ffa502;
+  background: linear-gradient(135deg, #fff6dc, #ffeaa7);
+  color: #b75c00;
+}
+
+.review-detail-toggle {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 12px;
+  border: 1.5px dashed #ced6e0;
+  background: #f8f9fa;
+  color: #57606f;
+  font-size: 14px;
+  font-weight: 800;
+  padding: 8px 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: background 0.16s ease;
+}
+
+.review-detail-toggle:hover {
+  background: #eef2f7;
+}
+
+.review-detail-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* 局后全盘复盘报告 UI（家长折叠区） */
 .review-summary-card {
   background: linear-gradient(145deg, #ffffff, #f7fbff);
   border: 2px solid #d6e9ff;
@@ -2494,7 +2786,7 @@ body.match-mode-active .side-toggles-group {
 
 .arena-stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
   margin-bottom: 12px;
 }
