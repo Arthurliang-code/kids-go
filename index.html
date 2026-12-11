@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#ff6b81">
 
-  <link rel="stylesheet" href="css/style.css?v=192">
+  <link rel="stylesheet" href="css/style.css?v=200">
 </head>
 <body>
 
@@ -98,13 +98,13 @@
               </div>
             </div>
             <div class="badge-hero-counts">
-              <span class="badge-arena-pill">🏰 围地竞技场 <b id="unlockedArenaBadgesCount">0</b> / 16</span>
+              <span class="badge-arena-pill">🏰 围地竞技场 <b id="unlockedArenaBadgesCount">0</b> / 20</span>
               <div class="badge-count-badge">
                 技能勋章 <span id="unlockedBadgesCount" class="badge-highlight-num">0</span> / 60 枚
               </div>
             </div>
           </div>
-          <p class="badge-hero-subtitle">下围地竞技场赢 4 维 16 枚专属勋章，点一点勋章还会 3D 立体旋转放礼花哦！</p>
+          <p class="badge-hero-subtitle">下围地竞技场、玩熊猫时光机复盘赢 5 维 20 枚专属勋章，点一点勋章还会 3D 立体旋转放礼花哦！</p>
           <div class="badge-progress-track">
             <div class="badge-progress-fill" id="badgeProgressBar" style="width: 0%;"></div>
           </div>
@@ -113,14 +113,14 @@
         <!-- 🏅 勋章馆分类导航胶囊 -->
         <div class="badge-category-tabs" id="badgeCategoryTabs">
           <button type="button" class="badge-cat-tab active" data-cat="all" id="btnBadgeCatAll">🏆 全部荣誉</button>
-          <button type="button" class="badge-cat-tab" data-cat="arena" id="btnBadgeCatArena">🏰 围地竞技场 (<span id="catArenaCount">0/16</span>)</button>
+          <button type="button" class="badge-cat-tab" data-cat="arena" id="btnBadgeCatArena">🏰 围地竞技场 (<span id="catArenaCount">0/20</span>)</button>
           <button type="button" class="badge-cat-tab" data-cat="weapons" id="btnBadgeCatWeapons">🎒 庄园法宝</button>
           <button type="button" class="badge-cat-tab" data-cat="crowns" id="btnBadgeCatCrowns">👑 毕业皇冠</button>
           <button type="button" class="badge-cat-tab" data-cat="special" id="btnBadgeCatSpecial">🌟 趣味挑战</button>
           <button type="button" class="badge-cat-tab" data-cat="skills" id="btnBadgeCatSkills">🏅 60关技能</button>
         </div>
 
-        <!-- 🏰 围地竞技场专属勋章（4 维 16 枚） -->
+        <!-- 🏰 围地竞技场专属勋章（5 维 20 枚） -->
         <div class="badge-section-block" data-badge-section="arena" id="arenaTerritorySection">
           <div class="badge-section-title">
             🏰 围地竞技场专属勋章
@@ -144,6 +144,10 @@
                 <span class="arena-stat-label">⏱️ 专注思考</span>
                 <span class="arena-stat-value" id="arenaStatThink">0 分钟</span>
               </div>
+              <div class="arena-stat-cell">
+                <span class="arena-stat-label">🔍 时光复盘</span>
+                <span class="arena-stat-value" id="arenaStatReview">0 盘 / 改写 0 招</span>
+              </div>
             </div>
             <div class="arena-banner-footer">
               <div class="arena-next-target" id="arenaNextTargetBar">🎯 下一枚勋章触手可及：完成第 1 盘围地对局即可点亮【初探庄园】！</div>
@@ -153,11 +157,12 @@
             </div>
           </div>
           <div class="arena-subfilter-bar" id="arenaSubFilterBar">
-            <button type="button" class="arena-sub-pill active" data-dim="all" id="btnArenaDimAll">✨ 全部 16 枚</button>
+            <button type="button" class="arena-sub-pill active" data-dim="all" id="btnArenaDimAll">✨ 全部 20 枚</button>
             <button type="button" class="arena-sub-pill" data-dim="plays" id="btnArenaDimPlays">🎲 下的盘数</button>
             <button type="button" class="arena-sub-pill" data-dim="wins" id="btnArenaDimWins">🏆 胜利次数</button>
             <button type="button" class="arena-sub-pill" data-dim="margin" id="btnArenaDimMargin">📊 胜的目数</button>
             <button type="button" class="arena-sub-pill" data-dim="think" id="btnArenaDimThink">⏱️ 思考时间</button>
+            <button type="button" class="arena-sub-pill" data-dim="review" id="btnArenaDimReview">🔍 复盘探险</button>
           </div>
           <div class="arena-badges-grid" id="territoryArenaBadgesGrid"></div>
         </div>
@@ -338,33 +343,66 @@
           </button>
         </div>
 
-        <!-- 局后“全盘深度复盘总结与精讲”控制面板 -->
+        <!-- 局后“🐼 熊猫时光机 · 绘本3步小故事”极简复盘面板 -->
         <div id="reviewControls" style="display: none; flex-direction: column; gap: 10px;">
-          <!-- 本局综合总结与指导建议卡片 -->
-          <div class="review-summary-card" id="reviewSummaryCard"></div>
-
-          <!-- SVG 局势走势迷你折线图 -->
-          <div class="review-chart-box" id="reviewChartBox" style="display: none;"></div>
-
-          <!-- 妙招 / 失误 / 转折 清单切换胶囊 -->
-          <div class="review-list-tabs" id="reviewListTabs">
-            <button class="review-tab-btn active" id="btnTabMistakes">💦 失误 (<span id="reviewMistakeCount">0</span>)</button>
-            <button class="review-tab-btn" id="btnTabHighlights">🌟 妙招 (<span id="reviewHighlightCount">0</span>)</button>
-            <button class="review-tab-btn" id="btnTabTurning">🌊 转折 (<span id="reviewTurningCount">0</span>)</button>
-          </div>
-
-          <!-- 可点击跳转的条目列表 -->
-          <div class="review-items-list" id="reviewItemsList"></div>
-
-          <div class="action-buttons">
-            <button class="btn-fun btn-secondary" id="btnReviewPrev">
-              <span>⏮️</span> 上一手
-            </button>
-            <button class="btn-fun btn-primary" id="btnReviewNext">
-              <span>⏭️</span> 下一手
+          <!-- 顶部 3 步绘本进度圆点 + 一键重听小喇叭 -->
+          <div class="review-story-header" id="reviewStoryHeader">
+            <div class="review-story-dots" id="reviewStoryDots"></div>
+            <button type="button" class="btn-story-speak" id="btnReviewSpeakAgain" title="让熊猫再讲一遍">
+              <span>🔊</span> 再听一遍
             </button>
           </div>
-          <button class="btn-fun btn-green" id="btnExitReview" style="width: 100%;">
+
+          <!-- 唯一大字绘本故事卡（每次只讲 1 件事，看得懂、听得懂） -->
+          <div class="review-story-card" id="reviewStoryCard"></div>
+
+          <!-- 唯一超大主按钮（小朋友顺着点就能轻松玩完复盘） -->
+          <button type="button" class="btn-fun btn-green btn-story-main" id="btnReviewStoryPrimary" style="width: 100%;">
+            <span>👉</span> 下一个惊喜！
+          </button>
+
+          <!-- 仅在需要时出现的温柔辅助小按钮（如“让熊猫变给我看”或“去转3D勋章”） -->
+          <div class="review-story-subactions" id="reviewStorySubactions" style="display: none;">
+            <button type="button" class="btn-story-helper" id="btnReviewStorySecondary" style="display: none;"></button>
+            <button type="button" class="btn-story-helper btn-story-movie" id="btnReviewAutoPlay" style="display: none;">
+              <span>🎬</span> 看庄园怎么长大的
+            </button>
+          </div>
+
+          <!-- 家长/进阶自由翻看折叠抽屉（默认收起，告别满屏按钮） -->
+          <button type="button" class="review-detail-toggle" id="btnToggleReviewDetail" aria-expanded="false">
+            <span>🔎 家长自由翻看每一步</span>
+            <span class="review-detail-arrow" id="reviewDetailArrow">▾</span>
+          </button>
+
+          <div class="review-detail-drawer" id="reviewDetailDrawer" style="display: none;">
+            <!-- 本局综合总结与指导建议卡片 -->
+            <div class="review-summary-card" id="reviewSummaryCard"></div>
+
+            <!-- SVG 局势走势迷你折线图 -->
+            <div class="review-chart-box" id="reviewChartBox" style="display: none;"></div>
+
+            <!-- 妙招 / 藏宝 / 反转 清单切换胶囊 -->
+            <div class="review-list-tabs" id="reviewListTabs">
+              <button class="review-tab-btn active" id="btnTabHighlights">🌟 高光 (<span id="reviewHighlightCount">0</span>)</button>
+              <button class="review-tab-btn" id="btnTabMistakes">🔮 魔法点 (<span id="reviewMistakeCount">0</span>)</button>
+              <button class="review-tab-btn" id="btnTabTurning">🎢 反转 (<span id="reviewTurningCount">0</span>)</button>
+            </div>
+
+            <!-- 可点击跳转的条目列表 -->
+            <div class="review-items-list" id="reviewItemsList"></div>
+
+            <div class="action-buttons">
+              <button class="btn-fun btn-secondary" id="btnReviewPrev">
+                <span>⏮️</span> 上一手
+              </button>
+              <button class="btn-fun btn-primary" id="btnReviewNext">
+                <span>⏭️</span> 下一手
+              </button>
+            </div>
+          </div>
+
+          <button class="btn-fun btn-secondary" id="btnExitReview" style="width: 100%;">
             <span>🔙</span> 结束复盘，再来一局
           </button>
         </div>
@@ -538,11 +576,11 @@
   <canvas id="badgeFxCanvas" class="badge-fx-canvas" aria-hidden="true"></canvas>
 
   <!-- 模块化脚本加载 -->
-  <script src="js/audio.js?v=192"></script>
-  <script src="js/voice.js?v=192"></script>
-  <script src="js/go-engine.js?v=192"></script>
-  <script src="js/puzzles.js?v=192"></script>
-  <script src="js/ai.js?v=192"></script>
-  <script src="js/app.js?v=192"></script>
+  <script src="js/audio.js?v=200"></script>
+  <script src="js/voice.js?v=200"></script>
+  <script src="js/go-engine.js?v=200"></script>
+  <script src="js/puzzles.js?v=200"></script>
+  <script src="js/ai.js?v=200"></script>
+  <script src="js/app.js?v=200"></script>
 </body>
 </html>

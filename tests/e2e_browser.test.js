@@ -200,8 +200,8 @@ async function runChromeAudit(targetPath) {
         // 测试悔棋
         document.getElementById('btnUndo').click();
         await new Promise(r => setTimeout(r, 150));
-        // 再下一手保证满足至少 2 手复盘
-        playPt(0.7, 0.3);
+        // 再下一手（故意下在 1-1 角部边线以稳定触发时光机魔法藏宝点）
+        playPt(0.08, 0.08);
         await new Promise(r => setTimeout(r, 850));
 
         // D. 打开居中浮层【⚙️ 对局设置】弹窗并逐项验证可点与状态同步
@@ -240,6 +240,50 @@ async function runChromeAudit(targetPath) {
         if (getComputedStyle(document.getElementById('petCard')).display === 'none') {
           failures.push('Review: 复盘模式下顶部讲解卡片未恢复显示');
         }
+        if (!document.getElementById('reviewStoryCard') || !document.getElementById('reviewStoryCard').innerHTML.trim()) {
+          failures.push('Review: 缺少绘本故事卡片 #reviewStoryCard');
+        }
+        if (document.getElementById('reviewDetailDrawer').style.display !== 'none') {
+          failures.push('Review: 家长自由翻看抽屉默认应折叠');
+        }
+        ['btnReviewStoryPrimary', 'btnReviewSpeakAgain', 'btnToggleReviewDetail', 'btnExitReview'].forEach(id => {
+          assertClickable(id, 'ReviewStoryPanel', false);
+        });
+        // 验证「🔊 再听一遍」按钮可正常触发无异常
+        document.getElementById('btnReviewSpeakAgain').click();
+        await new Promise(r => setTimeout(r, 60));
+
+        // 顺着主按钮进入时光机魔法站，并真实测试：棋盘点击试探 + 熊猫示范落子 + 抵达领贴纸页
+        document.getElementById('btnReviewStoryPrimary').click();
+        await new Promise(r => setTimeout(r, 90));
+        const storyCard = document.getElementById('reviewStoryCard');
+        if (storyCard.classList.contains('stage-magic')) {
+          // 实测点击棋盘空位试错，验证 testMove().valid 生效（不会误报“不能落子”）
+          playPt(0.5, 0.5);
+          await new Promise(r => setTimeout(r, 90));
+          const speechAfterTry = document.getElementById('petSpeech').textContent || '';
+          if (speechAfterTry.includes('不能落子')) {
+            failures.push('ReviewMagic: 点击合法空位被误判为不能落子 (' + speechAfterTry + ')');
+          }
+          // 点击“让熊猫直接变给我看”，验证进入 solved 状态
+          document.getElementById('btnReviewStoryPrimary').click();
+          await new Promise(r => setTimeout(r, 90));
+          if (!storyCard.classList.contains('solved')) {
+            failures.push('ReviewMagic: 点击让熊猫变给我看未进入 solved 状态');
+          }
+        }
+        for (let s = 0; s < 3; s++) {
+          const dots = document.querySelectorAll('#reviewStoryDots .review-story-dot');
+          if (dots.length > 0 && dots[dots.length - 1].classList.contains('active')) break;
+          document.getElementById('btnReviewStoryPrimary').click();
+          await new Promise(r => setTimeout(r, 90));
+        }
+        if (!storyCard.classList.contains('stage-reward')) {
+          failures.push('ReviewStory: 未能顺利抵达终点领贴纸页');
+        }
+        // 展开家长自由翻看抽屉并校验原有深度清单与逐步按钮可用
+        document.getElementById('btnToggleReviewDetail').click();
+        await new Promise(r => setTimeout(r, 80));
         if (!document.getElementById('reviewSummaryCard').innerHTML.includes('全盘复盘总结')) {
           failures.push('Review: 缺少全盘复盘总结卡片');
         }
@@ -256,7 +300,7 @@ async function runChromeAudit(targetPath) {
           failures.push('Review: 点击结束复盘未退出复盘模式');
         }
 
-        // F. 切换勋章馆视图：验证围地竞技场专属勋章、4维子筛选、点击3D旋转粒子特效与3D荣誉鉴赏台
+        // F. 切换勋章馆视图：验证围地竞技场专属勋章(5维20枚)、复盘探险子筛选、点击3D旋转粒子特效与3D荣誉鉴赏台
         document.getElementById('tabBadges').click();
         await new Promise(r => setTimeout(r, 150));
         if (!document.getElementById('viewBadges').classList.contains('active')) {
@@ -268,8 +312,14 @@ async function runChromeAudit(targetPath) {
         document.getElementById('btnBadgeCatArena').click();
         await new Promise(r => setTimeout(r, 80));
         const arenaCards = document.querySelectorAll('#territoryArenaBadgesGrid .arena-badge-card');
-        if (arenaCards.length !== 16) {
-          failures.push('Badges: 围地竞技场勋章预期 16 枚，实际 ' + arenaCards.length + ' 枚');
+        if (arenaCards.length !== 20) {
+          failures.push('Badges: 围地竞技场勋章预期 20 枚，实际 ' + arenaCards.length + ' 枚');
+        }
+        document.getElementById('btnArenaDimReview').click();
+        await new Promise(r => setTimeout(r, 80));
+        const reviewCards = document.querySelectorAll('#territoryArenaBadgesGrid .arena-badge-card');
+        if (reviewCards.length !== 4) {
+          failures.push('Badges: 复盘探险维度筛选预期 4 枚，实际 ' + reviewCards.length + ' 枚');
         }
         document.getElementById('btnArenaDimThink').click();
         await new Promise(r => setTimeout(r, 80));
